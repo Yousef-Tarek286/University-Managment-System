@@ -1,5 +1,5 @@
 // =================================================================
-// components/CourseCard.tsx — Polished Course Card
+// components/CourseCard.tsx — Polished Course Card with Actions
 // =================================================================
 
 import type { Course } from "../types/course";
@@ -7,6 +7,12 @@ import "./CourseCard.css";
 
 interface CourseCardProps {
   course: Course;
+  isEnrolled?: boolean;
+  isActionLoading?: boolean;
+  showActions?: boolean;
+  isAuthenticatedStudent?: boolean;
+  onEnroll?: (courseId: number) => void;
+  onDrop?: (course: Course) => void;
 }
 
 function getInitials(name: string): string {
@@ -19,7 +25,15 @@ function getInitials(name: string): string {
     .join("");
 }
 
-export function CourseCard({ course }: CourseCardProps) {
+export function CourseCard({
+  course,
+  isEnrolled = false,
+  isActionLoading = false,
+  showActions = false,
+  isAuthenticatedStudent = false,
+  onEnroll,
+  onDrop,
+}: CourseCardProps) {
   const isFull = course.remainingSeats <= 0;
   const isRegistrationOpen = course.semester?.registrationOpen ?? false;
   const fillPercentage =
@@ -81,6 +95,43 @@ export function CourseCard({ course }: CourseCardProps) {
           />
         </div>
       </div>
+
+      {showActions && (
+        <div className="course-card-actions">
+          {isEnrolled ? (
+            <div className="enrolled-actions">
+              <span className="enrolled-badge">Enrolled ✓</span>
+              {onDrop && isRegistrationOpen && (
+                <button
+                  type="button"
+                  className="drop-btn"
+                  disabled={isActionLoading}
+                  onClick={() => onDrop(course)}
+                >
+                  {isActionLoading ? "Dropping..." : "Drop"}
+                </button>
+              )}
+            </div>
+          ) : !isAuthenticatedStudent ? (
+            <span className="auth-hint">Sign in as a student to enroll</span>
+          ) : (
+            <button
+              type="button"
+              className="enroll-btn"
+              disabled={!isRegistrationOpen || isFull || isActionLoading}
+              onClick={() => onEnroll?.(course.id)}
+            >
+              {isActionLoading
+                ? "Enrolling..."
+                : isFull
+                ? "Course Full"
+                : !isRegistrationOpen
+                ? "Registration Closed"
+                : "Enroll Now"}
+            </button>
+          )}
+        </div>
+      )}
     </article>
   );
 }

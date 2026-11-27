@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
 import { AvailableCoursesPage } from "./pages/AvailableCoursesPage";
+import { MyCoursesPage } from "./pages/MyCoursesPage";
 import Modal from "./components/layout/common/Modal";
 import Button from "./components/layout/common/Button";
 import MainLayout from "./components/layout/MainLayout";
@@ -225,6 +226,7 @@ function App() {
           <Route path="/" element={<SharedLayoutDemo />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/courses" element={<AvailableCoursesPage />} />
+          <Route path="/my-courses" element={<MyCoursesPage />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
