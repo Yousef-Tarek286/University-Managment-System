@@ -7,6 +7,7 @@ import prisma from "./src/config/prisma.js";
 import courseRoutes from "./src/routes/course.routes.js";
 import materialRoutes from "./src/routes/material.routes.js";
 import enrollmentRoutes from "./src/routes/enrollment.routes.js";
+import doctorRoutes from "./src/routes/doctor.routes.js";
 
 // Initialize Express
 const app = express();
@@ -84,10 +85,11 @@ app.post("/api/auth/login", async (req, res) => {
   }
 });
 
-// Course, Material & Enrollment routes
+// Course, Material, Enrollment & Doctor routes
 app.use("/api/courses", courseRoutes);
 app.use("/api", materialRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
+app.use("/api", doctorRoutes);
 
 // 1. Create an announcement (course-specific or system-wide)
 app.post("/api/announcements", async (req, res) => {
