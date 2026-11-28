@@ -4,6 +4,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { AvailableCoursesPage } from "./pages/AvailableCoursesPage";
 import MyCoursesPage from "./pages/MyCoursesPage";
 import CourseDetailsPage from "./pages/CourseDetailsPage";
+import AdminCoursesPage from "./pages/AdminCoursesPage";
 import StudentDashboard from "./pages/StudentDashboard";
 import DoctorDashboard from "./pages/DoctorDashboard";
 
@@ -23,6 +24,7 @@ function App() {
           <Route path="/courses" element={<AvailableCoursesPage />} />
           <Route path="/my-courses" element={<MyCoursesPage />} />
           <Route path="/courses/:id" element={<CourseDetailsPage />} />
+          <Route path="/admin/courses" element={<AdminCoursesPage />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
