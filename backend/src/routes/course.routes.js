@@ -7,6 +7,10 @@
 
 import express from "express";
 import courseController from "../controllers/course.controller.js";
+import {
+  authenticateToken,
+  authorizeRole,
+} from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
@@ -18,5 +22,21 @@ router.get("/", courseController.getCourses);
 
 // GET /api/courses/:id
 router.get("/:id", courseController.getCourseById);
+
+// POST /api/courses — Admin creates a course
+router.post(
+  "/",
+  authenticateToken,
+  authorizeRole("ADMIN"),
+  courseController.createCourse
+);
+
+// PATCH /api/courses/:id/archive — Admin archives a completed course
+router.patch(
+  "/:id/archive",
+  authenticateToken,
+  authorizeRole("ADMIN"),
+  courseController.archiveCourse
+);
 
 export default router;

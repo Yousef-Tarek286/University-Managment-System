@@ -132,9 +132,156 @@ const getCourseById = async (courseId) => {
   };
 };
 
+const createCourse = async ({
+  courseName,
+  courseCode,
+  description,
+  capacity = 30,
+  semesterId,
+  doctorId,
+}) => {
+  if (!courseName || typeof courseName !== "string" || courseName.trim() === "") {
+    const error = new Error("Course name is required");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (!courseCode || typeof courseCode !== "string" || courseCode.trim() === "") {
+    const error = new Error("Course code is required");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const parsedCapacity = Number(capacity);
+  if (!Number.isInteger(parsedCapacity) || parsedCapacity <= 0) {
+    const error = new Error("Capacity must be a positive integer");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const normalizedCode = courseCode.trim().toUpperCase();
+  const existingCode = await prisma.course.findUnique({
+    where: { courseCode: normalizedCode },
+    select: { id: true },
+  });
+
+  if (existingCode) {
+    const error = new Error(`Course code ${normalizedCode} already exists`);
+    error.statusCode = 409;
+    throw error;
+  }
+
+  let parsedSemesterId = null;
+  if (semesterId !== undefined && semesterId !== null && semesterId !== "") {
+    parsedSemesterId = Number(semesterId);
+    if (!Number.isInteger(parsedSemesterId) || parsedSemesterId <= 0) {
+      const error = new Error("Invalid semesterId");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const semester = await prisma.semester.findUnique({
+      where: { id: parsedSemesterId },
+      select: { id: true },
+    });
+    if (!semester) {
+      const error = new Error("Semester not found");
+      error.statusCode = 404;
+      throw error;
+    }
+  }
+
+  let parsedDoctorId = null;
+  if (doctorId !== undefined && doctorId !== null && doctorId !== "") {
+    parsedDoctorId = Number(doctorId);
+    if (!Number.isInteger(parsedDoctorId) || parsedDoctorId <= 0) {
+      const error = new Error("Invalid doctorId");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const doctor = await prisma.user.findUnique({
+      where: { id: parsedDoctorId },
+      select: { id: true, role: true, isActive: true },
+    });
+    if (!doctor || !doctor.isActive || doctor.role !== "DOCTOR") {
+      const error = new Error("Assigned doctor must be an active DOCTOR user");
+      error.statusCode = 400;
+      throw error;
+    }
+  }
+
+  const created = await prisma.course.create({
+    data: {
+      courseName: courseName.trim(),
+      courseCode: normalizedCode,
+      description: description?.trim() || null,
+      capacity: parsedCapacity,
+      semesterId: parsedSemesterId,
+      doctorId: parsedDoctorId,
+    },
+    include: {
+      doctor: {
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+        },
+      },
+      semester: {
+        select: {
+          id: true,
+          name: true,
+          isActive: true,
+          registrationOpen: true,
+        },
+      },
+    },
+  });
+
+  return {
+    id: created.id,
+    courseName: created.courseName,
+    courseCode: created.courseCode,
+    description: created.description,
+    capacity: created.capacity,
+    enrolledCount: 0,
+    remainingSeats: created.capacity,
+    status: created.status,
+    doctor: created.doctor,
+    semester: created.semester,
+  };
+};
+
+const archiveCourse = async (courseId) => {
+  const existing = await prisma.course.findUnique({
+    where: { id: courseId },
+    select: { id: true, status: true },
+  });
+
+  if (!existing) {
+    const error = new Error("Course not found");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  if (existing.status === "ARCHIVED") {
+    const error = new Error("Course is already archived");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  return prisma.course.update({
+    where: { id: courseId },
+    data: { status: "ARCHIVED" },
+  });
+};
+
 export default {
   getAvailableCourses,
   getSemesters,
   getCourseById,
+  createCourse,
+  archiveCourse,
 };
 

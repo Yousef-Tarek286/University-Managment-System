@@ -86,8 +86,54 @@ const getCourseById = async (req, res) => {
   }
 };
 
+const createCourse = async (req, res) => {
+  try {
+    const course = await courseService.createCourse(req.body || {});
+
+    return res.status(201).json({
+      success: true,
+      message: "Course created successfully",
+      data: course,
+    });
+  } catch (error) {
+    console.error("Error creating course:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to create course",
+    });
+  }
+};
+
+const archiveCourse = async (req, res) => {
+  try {
+    const courseId = Number(req.params.id);
+    if (!Number.isInteger(courseId) || courseId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid course ID",
+      });
+    }
+
+    const updated = await courseService.archiveCourse(courseId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Course archived successfully",
+      data: updated,
+    });
+  } catch (error) {
+    console.error("Error archiving course:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to archive course",
+    });
+  }
+};
+
 export default {
   getCourses,
   getSemesters,
   getCourseById,
+  createCourse,
+  archiveCourse,
 };
