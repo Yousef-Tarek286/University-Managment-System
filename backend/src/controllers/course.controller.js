@@ -12,11 +12,12 @@ import courseService from "../services/course.service.js";
  */
 const getCourses = async (req, res) => {
   try {
-    const { search, semesterId } = req.query;
+    const { search, semesterId, includeArchived } = req.query;
 
     const courses = await courseService.getAvailableCourses({
       search,
       semesterId,
+      includeArchived: includeArchived === "true",
     });
 
     return res.status(200).json({
@@ -130,10 +131,28 @@ const archiveCourse = async (req, res) => {
   }
 };
 
+const getDoctors = async (_req, res) => {
+  try {
+    const doctors = await courseService.getDoctors();
+    return res.status(200).json({
+      success: true,
+      message: "Doctors retrieved successfully",
+      data: doctors,
+    });
+  } catch (error) {
+    console.error("Error fetching doctors:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve doctors",
+    });
+  }
+};
+
 export default {
   getCourses,
   getSemesters,
   getCourseById,
   createCourse,
   archiveCourse,
+  getDoctors,
 };

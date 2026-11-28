@@ -17,6 +17,14 @@ const router = express.Router();
 // GET /api/courses/semesters
 router.get("/semesters", courseController.getSemesters);
 
+// GET /api/courses/doctors — Admin lists active doctors for assignment
+router.get(
+  "/doctors",
+  authenticateToken,
+  authorizeRole("ADMIN"),
+  courseController.getDoctors
+);
+
 // GET /api/courses
 router.get("/", courseController.getCourses);
 

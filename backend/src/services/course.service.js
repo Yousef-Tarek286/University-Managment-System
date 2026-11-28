@@ -3,10 +3,12 @@ import prisma from "../config/prisma.js";
 /**
  * Retrieves all ACTIVE courses, with optional search and semester filters.
  */
-const getAvailableCourses = async ({ search, semesterId } = {}) => {
-  const where = {
-    status: "ACTIVE",
-  };
+const getAvailableCourses = async ({ search, semesterId, includeArchived } = {}) => {
+  const where = {};
+
+  if (!includeArchived) {
+    where.status = "ACTIVE";
+  }
 
   if (semesterId) {
     where.semesterId = Number(semesterId);
@@ -277,11 +279,27 @@ const archiveCourse = async (courseId) => {
   });
 };
 
+const getDoctors = async () => {
+  return prisma.user.findMany({
+    where: {
+      role: "DOCTOR",
+      isActive: true,
+    },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+    },
+    orderBy: { fullName: "asc" },
+  });
+};
+
 export default {
   getAvailableCourses,
   getSemesters,
   getCourseById,
   createCourse,
   archiveCourse,
+  getDoctors,
 };
 
