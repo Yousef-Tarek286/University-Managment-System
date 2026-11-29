@@ -28,8 +28,8 @@ router.get(
 // GET /api/courses
 router.get("/", courseController.getCourses);
 
-// GET /api/courses/:id
-router.get("/:id", courseController.getCourseById);
+// GET /api/courses/:id — requires authentication and enrollment/assignment
+router.get("/:id", authenticateToken, courseController.getCourseById);
 
 // POST /api/courses — Admin creates a course
 router.post(

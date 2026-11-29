@@ -9,15 +9,78 @@ const sanitizeFileName = (originalName) => {
   return baseName.replace(/[^a-zA-Z0-9._-]/g, "_");
 };
 
-const uploadMaterial = async ({ courseId, file, title, description, uploadedById }) => {
+const verifyCourseAccess = async (courseId, requester) => {
   const course = await prisma.course.findUnique({
     where: { id: courseId },
-    select: { id: true },
+    select: { id: true, doctorId: true },
   });
 
   if (!course) {
     const error = new Error("Course not found");
     error.statusCode = 404;
+    throw error;
+  }
+
+  if (requester.role === "ADMIN") {
+    return course;
+  }
+
+  if (requester.role === "DOCTOR") {
+    if (course.doctorId !== requester.id) {
+      const error = new Error("You are not assigned to this course");
+      error.statusCode = 403;
+      throw error;
+    }
+    return course;
+  }
+
+  if (requester.role === "STUDENT") {
+    const enrollment = await prisma.enrollment.findUnique({
+      where: {
+        studentId_courseId: {
+          studentId: requester.id,
+          courseId,
+        },
+      },
+      select: { status: true },
+    });
+
+    if (!enrollment || enrollment.status !== "ENROLLED") {
+      const error = new Error(
+        "You must be enrolled in this course to access its materials"
+      );
+      error.statusCode = 403;
+      throw error;
+    }
+    return course;
+  }
+
+  const error = new Error("You are not authorized to access this course");
+  error.statusCode = 403;
+  throw error;
+};
+
+const uploadMaterial = async ({
+  courseId,
+  file,
+  title,
+  description,
+  requester,
+}) => {
+  const course = await prisma.course.findUnique({
+    where: { id: courseId },
+    select: { id: true, doctorId: true },
+  });
+
+  if (!course) {
+    const error = new Error("Course not found");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  if (requester.role === "DOCTOR" && course.doctorId !== requester.id) {
+    const error = new Error("You are not assigned to this course");
+    error.statusCode = 403;
     throw error;
   }
 
@@ -45,22 +108,13 @@ const uploadMaterial = async ({ courseId, file, title, description, uploadedById
       fileType: file.mimetype,
       fileSize: file.size,
       courseId,
-      uploadedById,
+      uploadedById: requester.id,
     },
   });
 };
 
-const getMaterialsByCourse = async (courseId) => {
-  const course = await prisma.course.findUnique({
-    where: { id: courseId },
-    select: { id: true },
-  });
-
-  if (!course) {
-    const error = new Error("Course not found");
-    error.statusCode = 404;
-    throw error;
-  }
+const getMaterialsByCourse = async (courseId, requester) => {
+  await verifyCourseAccess(courseId, requester);
 
   return prisma.courseMaterial.findMany({
     where: { courseId },
@@ -68,7 +122,7 @@ const getMaterialsByCourse = async (courseId) => {
   });
 };
 
-const getMaterialDownloadUrl = async (id) => {
+const getMaterialDownloadUrl = async (id, requester) => {
   const material = await prisma.courseMaterial.findUnique({ where: { id } });
 
   if (!material) {
@@ -76,6 +130,8 @@ const getMaterialDownloadUrl = async (id) => {
     error.statusCode = 404;
     throw error;
   }
+
+  await verifyCourseAccess(material.courseId, requester);
 
   const { data, error } = await supabase.storage
     .from(STORAGE_BUCKET)
@@ -95,12 +151,28 @@ const getMaterialDownloadUrl = async (id) => {
   };
 };
 
-const deleteMaterial = async (id) => {
-  const material = await prisma.courseMaterial.findUnique({ where: { id } });
+const deleteMaterial = async (id, requester) => {
+  const material = await prisma.courseMaterial.findUnique({
+    where: { id },
+    include: {
+      course: {
+        select: { doctorId: true },
+      },
+    },
+  });
 
   if (!material) {
     const error = new Error("Material not found");
     error.statusCode = 404;
+    throw error;
+  }
+
+  if (
+    requester.role === "DOCTOR" &&
+    material.course?.doctorId !== requester.id
+  ) {
+    const error = new Error("You are not assigned to this course");
+    error.statusCode = 403;
     throw error;
   }
 

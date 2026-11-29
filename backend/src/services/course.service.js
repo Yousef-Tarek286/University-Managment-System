@@ -84,7 +84,7 @@ const getSemesters = async () => {
   });
 };
 
-const getCourseById = async (courseId) => {
+const getCourseById = async (courseId, requester) => {
   const course = await prisma.course.findUnique({
     where: { id: courseId },
     include: {
@@ -115,6 +115,33 @@ const getCourseById = async (courseId) => {
 
   if (!course) {
     return null;
+  }
+
+  if (requester?.role === "STUDENT") {
+    const enrollment = await prisma.enrollment.findUnique({
+      where: {
+        studentId_courseId: {
+          studentId: requester.id,
+          courseId,
+        },
+      },
+      select: { status: true },
+    });
+
+    if (!enrollment || enrollment.status !== "ENROLLED") {
+      const error = new Error(
+        "You must be enrolled in this course to view its details"
+      );
+      error.statusCode = 403;
+      throw error;
+    }
+  } else if (
+    requester?.role === "DOCTOR" &&
+    course.doctor?.id !== requester.id
+  ) {
+    const error = new Error("You are not assigned to this course");
+    error.statusCode = 403;
+    throw error;
   }
 
   return {

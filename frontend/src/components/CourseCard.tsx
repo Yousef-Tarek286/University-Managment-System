@@ -65,12 +65,16 @@ export function CourseCard({
 
       <div className="course-card-body">
         <h2 className="course-title">
-          <Link
-            to={`/courses/${course.id}`}
-            style={{ color: "inherit", textDecoration: "none" }}
-          >
-            {course.courseName}
-          </Link>
+          {isAuthenticatedStudent && !isEnrolled ? (
+            course.courseName
+          ) : (
+            <Link
+              to={`/courses/${course.id}`}
+              style={{ color: "inherit", textDecoration: "none" }}
+            >
+              {course.courseName}
+            </Link>
+          )}
         </h2>
         <p className="course-description">
           {course.description || "No course description provided."}
