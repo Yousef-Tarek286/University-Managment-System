@@ -1,5 +1,4 @@
 
-
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
@@ -9,6 +8,7 @@ import { AvailableCoursesPage } from "./pages/AvailableCoursesPage";
 import MyCoursesPage from "./pages/MyCoursesPage";
 import CourseDetailsPage from "./pages/CourseDetailsPage";
 import AdminCoursesPage from "./pages/AdminCoursesPage";
+import AdminUsersPage from "./pages/AdminUsersPage";
 import DoctorCoursesPage from "./pages/DoctorCoursesPage";
 import StudentDashboard from "./pages/StudentDashboard";
 import DoctorDashboard from "./pages/DoctorDashboard";
@@ -49,6 +49,7 @@ function App() {
           {/* Admin-only routes */}
           <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
             <Route path="/admin/courses" element={<AdminCoursesPage />} />
+            <Route path="/admin/users" element={<AdminUsersPage />} />
           </Route>
 
           {/* Doctor-only routes */}
@@ -60,10 +61,11 @@ function App() {
           <Route element={<ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />}>
             <Route path="/profile" element={<ProfilePage />} />
           </Route>
-        {/* Change Password route - all authenticated users */}
-        <Route element={<ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />}>
-          <Route path="/change-password" element={<ChangePasswordPage />} />
-        </Route>
+
+          {/* Change Password route - all authenticated users */}
+          <Route element={<ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />}>
+            <Route path="/change-password" element={<ChangePasswordPage />} />
+          </Route>
         </Routes>
       </BrowserRouter>
     </AuthProvider>
@@ -71,3 +73,4 @@ function App() {
 }
 
 export default App;
+

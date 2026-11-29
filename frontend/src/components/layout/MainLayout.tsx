@@ -1,4 +1,7 @@
+
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 import "./MainLayout.css";
 
 type UserRole = "STUDENT" | "DOCTOR" | "ADMIN";
@@ -12,13 +15,24 @@ interface MainLayoutProps {
 function MainLayout({ role, username, children }: MainLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeLink, setActiveLink] = useState("Dashboard");
+
   const [darkMode, setDarkMode] = useState(() => {
     return localStorage.getItem("theme") === "dark";
   });
 
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+
+  // Save the selected theme
   useEffect(() => {
     localStorage.setItem("theme", darkMode ? "dark" : "light");
   }, [darkMode]);
+
+  // Logout and clear the authentication session
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
 
   const navLinks: Record<UserRole, string[]> = {
     STUDENT: ["Dashboard", "Courses", "Schedule"],
@@ -70,7 +84,7 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
 
           <button
             className="logout-btn"
-            onClick={() => alert("Logout functionality will be connected later!")}
+            onClick={handleLogout}
           >
             Logout
           </button>
