@@ -6,7 +6,13 @@ import jwt from "jsonwebtoken";
 import prisma from "./src/config/prisma.js";
 import courseRoutes from "./src/routes/course.routes.js";
 import materialRoutes from "./src/routes/material.routes.js";
-
+import enrollmentRoutes from "./src/routes/enrollment.routes.js";
+import doctorRoutes from "./src/routes/doctor.routes.js";
+import semesterRoutes from "./src/routes/semester.routes.js";
+import authRoutes from "./src/routes/auth.routes.js";
+import userRoutes from "./src/routes/user.routes.js";
+import errorHandler from "./src/middleware/errorHandler.js";
+import { authenticateToken } from "./src/middleware/auth.middleware.js";
 // Initialize Express
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -83,9 +89,13 @@ app.post("/api/auth/login", async (req, res) => {
   }
 });
 
-// Course & Material routes
+// Course, Material, Enrollment, Doctor & Semester routes
 app.use("/api/courses", courseRoutes);
 app.use("/api", materialRoutes);
+app.use("/api/enrollments", enrollmentRoutes);
+app.use("/api", doctorRoutes);
+app.use("/api/semesters", semesterRoutes);
+app.use("/api/auth", authRoutes);
 
 // 1. Create an announcement (course-specific or system-wide)
 app.post("/api/announcements", async (req, res) => {
@@ -116,9 +126,40 @@ app.post("/api/announcements", async (req, res) => {
 });
 
 // 2. Get announcements for a specific course
-app.get("/api/courses/:id/announcements", async (req, res) => {
+app.get("/api/courses/:id/announcements", authenticateToken, async (req, res) => {
     try {
         const courseId = Number(req.params.id);
+        if (!Number.isInteger(courseId) || courseId <= 0) {
+            return res.status(400).json({ error: "Invalid course ID" });
+        }
+
+        if (req.user.role === "STUDENT") {
+            const enrollment = await prisma.enrollment.findUnique({
+                where: {
+                    studentId_courseId: {
+                        studentId: req.user.id,
+                        courseId,
+                    },
+                },
+                select: { status: true },
+            });
+            if (!enrollment || enrollment.status !== "ENROLLED") {
+                return res.status(403).json({
+                    error: "You must be enrolled in this course to view its announcements",
+                });
+            }
+        } else if (req.user.role === "DOCTOR") {
+            const course = await prisma.course.findUnique({
+                where: { id: courseId },
+                select: { doctorId: true },
+            });
+            if (!course || course.doctorId !== req.user.id) {
+                return res.status(403).json({
+                    error: "You are not assigned to this course",
+                });
+            }
+        }
+
         const announcements = await prisma.announcement.findMany({
             where: { courseId },
             include: {
@@ -149,7 +190,8 @@ app.get("/api/announcements/feed", async (req, res) => {
         return res.status(500).json({ error: "Failed to fetch feed" });
     }
 });
-
+app.use("/api/users", userRoutes);
+app.use(errorHandler);
 // Start server
 app.listen(PORT, () => {
   console.log(`Backend running at http://localhost:${PORT}`);

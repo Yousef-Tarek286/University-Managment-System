@@ -12,11 +12,12 @@ import courseService from "../services/course.service.js";
  */
 const getCourses = async (req, res) => {
   try {
-    const { search, semesterId } = req.query;
+    const { search, semesterId, includeArchived } = req.query;
 
     const courses = await courseService.getAvailableCourses({
       search,
       semesterId,
+      includeArchived: includeArchived === "true",
     });
 
     return res.status(200).json({
@@ -64,7 +65,7 @@ const getCourseById = async (req, res) => {
       });
     }
 
-    const course = await courseService.getCourseById(courseId);
+    const course = await courseService.getCourseById(courseId, req.user);
     if (!course) {
       return res.status(404).json({
         success: false,
@@ -79,9 +80,70 @@ const getCourseById = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching course:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to retrieve course",
+    });
+  }
+};
+
+const createCourse = async (req, res) => {
+  try {
+    const course = await courseService.createCourse(req.body || {});
+
+    return res.status(201).json({
+      success: true,
+      message: "Course created successfully",
+      data: course,
+    });
+  } catch (error) {
+    console.error("Error creating course:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to create course",
+    });
+  }
+};
+
+const archiveCourse = async (req, res) => {
+  try {
+    const courseId = Number(req.params.id);
+    if (!Number.isInteger(courseId) || courseId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid course ID",
+      });
+    }
+
+    const updated = await courseService.archiveCourse(courseId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Course archived successfully",
+      data: updated,
+    });
+  } catch (error) {
+    console.error("Error archiving course:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to archive course",
+    });
+  }
+};
+
+const getDoctors = async (_req, res) => {
+  try {
+    const doctors = await courseService.getDoctors();
+    return res.status(200).json({
+      success: true,
+      message: "Doctors retrieved successfully",
+      data: doctors,
+    });
+  } catch (error) {
+    console.error("Error fetching doctors:", error);
     return res.status(500).json({
       success: false,
-      message: "Failed to retrieve course",
+      message: "Failed to retrieve doctors",
     });
   }
 };
@@ -90,4 +152,7 @@ export default {
   getCourses,
   getSemesters,
   getCourseById,
+  createCourse,
+  archiveCourse,
+  getDoctors,
 };

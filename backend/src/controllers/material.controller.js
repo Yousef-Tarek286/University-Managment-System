@@ -28,7 +28,7 @@ const uploadMaterial = async (req, res) => {
       file: req.file,
       title,
       description,
-      uploadedById: req.user.id,
+      requester: req.user,
     });
 
     return res.status(201).json({
@@ -55,7 +55,10 @@ const getCourseMaterials = async (req, res) => {
       });
     }
 
-    const materials = await materialService.getMaterialsByCourse(courseId);
+    const materials = await materialService.getMaterialsByCourse(
+      courseId,
+      req.user
+    );
 
     return res.status(200).json({
       success: true,
@@ -81,7 +84,7 @@ const downloadMaterial = async (req, res) => {
       });
     }
 
-    const result = await materialService.getMaterialDownloadUrl(id);
+    const result = await materialService.getMaterialDownloadUrl(id, req.user);
 
     return res.status(200).json({
       success: true,
@@ -107,7 +110,7 @@ const deleteMaterial = async (req, res) => {
       });
     }
 
-    await materialService.deleteMaterial(id);
+    await materialService.deleteMaterial(id, req.user);
 
     return res.status(200).json({
       success: true,

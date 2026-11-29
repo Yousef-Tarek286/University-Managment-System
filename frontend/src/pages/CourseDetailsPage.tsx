@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import axios from "axios";
 import MainLayout from "../components/layout/MainLayout";
 import Card from "../components/layout/common/Card";
@@ -128,10 +128,17 @@ function CourseDetailsPage() {
       {courseLoading ? (
         <LoadingSpinner message="Loading course details..." />
       ) : courseError || !course ? (
-        <Card title="Course Not Found">
-          <p style={{ color: "#dc2626", margin: 0 }}>
+        <Card title="Course Access Restricted">
+          <p style={{ color: "#dc2626", margin: "0 0 16px 0" }}>
             {courseError || "Unable to load this course."}
           </p>
+          <Link
+            to="/courses"
+            className="btn btn-primary"
+            style={{ textDecoration: "none" }}
+          >
+            Back to Course Catalog
+          </Link>
         </Card>
       ) : (
         <>

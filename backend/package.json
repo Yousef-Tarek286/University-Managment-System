@@ -31,8 +31,8 @@
     "prisma": "^7.10.1"
   },
   "allowScripts": {
-    "prisma@6.12.0": true,
     "@prisma/engines@7.10.1": true,
-    "bcrypt@6.0.0": true
+    "bcrypt@6.0.0": true,
+    "prisma@7.10.1": true
   }
 }
