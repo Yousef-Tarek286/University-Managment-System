@@ -14,6 +14,8 @@ import {
   uploadCourseMaterial,
 } from "../services/materialService";
 import "./CourseDetailsPage.css";
+import api from "../services/api";
+import AnnouncementFeed from "../components/announcements/AnnouncementFeed";
 
 type TabKey = "materials" | "announcements" | "quizzes" | "participants";
 type UserRole = "STUDENT" | "DOCTOR" | "ADMIN";
@@ -39,6 +41,13 @@ function CourseDetailsPage() {
   const [courseError, setCourseError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<TabKey>("materials");
+  const [isAnnounceOpen, setIsAnnounceOpen] = useState(false);
+  const [announceTitle, setAnnounceTitle] = useState("");
+  const [announceContent, setAnnounceContent] = useState("");
+  const [announceType, setAnnounceType] = useState<
+    "general" | "important" | "quiz"
+  >("general");
+  const [announceRefreshKey, setAnnounceRefreshKey] = useState(0);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -286,9 +295,121 @@ function CourseDetailsPage() {
           )}
 
           {activeTab === "announcements" && (
-            <Card title="Announcements">
-              <p>Course announcements will appear here.</p>
-            </Card>
+            <div>
+              {canManageMaterials && (
+                <div style={{ marginBottom: "16px" }}>
+                  <Button
+                    variant="primary"
+                    onClick={() => setIsAnnounceOpen(true)}
+                  >
+                    New Announcement
+                  </Button>
+                </div>
+              )}
+
+              <AnnouncementFeed
+                courseId={course.id}
+                refreshKey={announceRefreshKey}
+              />
+
+              {canManageMaterials && (
+                <Modal
+                  title="New Announcement"
+                  isOpen={isAnnounceOpen}
+                  onClose={() => setIsAnnounceOpen(false)}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "12px",
+                    }}
+                  >
+                    <select
+                      value={announceType}
+                      onChange={(e) =>
+                        setAnnounceType(
+                          e.target.value as "general" | "important" | "quiz"
+                        )
+                      }
+                      style={{
+                        padding: "10px 12px",
+                        borderRadius: "8px",
+                        border: "1px solid #cbd5e1",
+                        fontSize: "14px",
+                      }}
+                    >
+                      <option value="general">General Announcement</option>
+                      <option value="important">Important / Urgent</option>
+                      <option value="quiz">Quiz / Exam</option>
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Announcement title"
+                      value={announceTitle}
+                      onChange={(e) => setAnnounceTitle(e.target.value)}
+                      style={{
+                        padding: "10px 12px",
+                        borderRadius: "8px",
+                        border: "1px solid #cbd5e1",
+                        fontSize: "14px",
+                      }}
+                    />
+                    <textarea
+                      placeholder="Write your announcement..."
+                      rows={4}
+                      value={announceContent}
+                      onChange={(e) => setAnnounceContent(e.target.value)}
+                      style={{
+                        padding: "10px 12px",
+                        borderRadius: "8px",
+                        border: "1px solid #cbd5e1",
+                        fontSize: "14px",
+                        resize: "vertical",
+                      }}
+                    />
+                    <Button
+                      variant="primary"
+                      disabled={!announceTitle.trim() || !announceContent.trim()}
+                      onClick={async () => {
+                        const prefix =
+                          announceType === "important"
+                            ? "[Important] "
+                            : announceType === "quiz"
+                              ? "[Quiz] "
+                              : "";
+                        try {
+                          await api.post("/announcements", {
+                            title: `${prefix}${announceTitle.trim()}`,
+                            content: announceContent.trim(),
+                            courseId: course.id,
+                          });
+                          setAnnounceTitle("");
+                          setAnnounceContent("");
+                          setAnnounceType("general");
+                          setIsAnnounceOpen(false);
+                          setAnnounceRefreshKey((k) => k + 1);
+                          setUploadStatus({
+                            type: "success",
+                            text: "Announcement posted",
+                          });
+                        } catch (err) {
+                          const msg = axios.isAxiosError(err)
+                            ? err.response?.data?.error ||
+                              err.response?.data?.message ||
+                              "Failed to post announcement"
+                            : "Failed to post announcement";
+                          setIsAnnounceOpen(false);
+                          setUploadStatus({ type: "error", text: msg });
+                        }
+                      }}
+                    >
+                      Post Announcement
+                    </Button>
+                  </div>
+                </Modal>
+              )}
+            </div>
           )}
 
           {activeTab === "quizzes" && (
