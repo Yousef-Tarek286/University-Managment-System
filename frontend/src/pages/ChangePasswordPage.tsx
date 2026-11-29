@@ -1,10 +1,24 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import MainLayout from "../components/layout/MainLayout";
+import { useAuth } from "../context/AuthContext";
 import "./ChangePasswordPage.css";
+
+type UserRole = "STUDENT" | "DOCTOR" | "ADMIN";
+
+function normalizeRole(role?: string): UserRole {
+  if (role === "DOCTOR" || role === "ADMIN" || role === "STUDENT") {
+    return role;
+  }
+  return "STUDENT";
+}
 
 export default function ChangePasswordPage() {
   const navigate = useNavigate();
+  const { user: authUser } = useAuth();
+  const layoutRole = normalizeRole(authUser?.role);
+  const layoutUsername = authUser?.fullName || "User";
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -79,7 +93,8 @@ export default function ChangePasswordPage() {
   };
 
   return (
-    <main className="change-password-page">
+    <MainLayout role={layoutRole} username={layoutUsername}>
+      <div className="change-password-page">
       <div className="change-password-card">
         <h1>Change Password</h1>
         <p>Enter your current password and choose a new one.</p>
@@ -135,6 +150,7 @@ export default function ChangePasswordPage() {
           </button>
         </form>
       </div>
-    </main>
+      </div>
+    </MainLayout>
   );
 }

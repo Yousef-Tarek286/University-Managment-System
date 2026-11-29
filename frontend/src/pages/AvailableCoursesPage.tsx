@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import MainLayout from "../components/layout/MainLayout";
 import { CourseCard } from "../components/CourseCard";
 import { useAuth } from "../context/AuthContext";
 import { getAvailableCourses, getSemesters } from "../services/courseService";
@@ -170,7 +171,7 @@ export function AvailableCoursesPage() {
     }
   };
 
-  return (
+  const content = (
     <div className="catalog-page">
       <header className="catalog-header">
         <div>
@@ -252,4 +253,18 @@ export function AvailableCoursesPage() {
       )}
     </div>
   );
+
+  if (user) {
+    const role =
+      user.role === "DOCTOR" || user.role === "ADMIN" || user.role === "STUDENT"
+        ? user.role
+        : "STUDENT";
+    return (
+      <MainLayout role={role} username={user.fullName}>
+        {content}
+      </MainLayout>
+    );
+  }
+
+  return content;
 }

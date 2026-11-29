@@ -1,7 +1,7 @@
-
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { getHomeRouteForRole } from "../../utils/navigation";
 import "./MainLayout.css";
 
 type UserRole = "STUDENT" | "DOCTOR" | "ADMIN";
@@ -12,32 +12,52 @@ interface MainLayoutProps {
   children: React.ReactNode;
 }
 
+interface NavItem {
+  label: string;
+  path: string;
+}
+
+const NAV_LINKS: Record<UserRole, NavItem[]> = {
+  STUDENT: [
+    { label: "Dashboard", path: "/dashboard" },
+    { label: "Course Catalog", path: "/courses" },
+    { label: "My Courses", path: "/my-courses" },
+    { label: "Profile", path: "/profile" },
+    { label: "Change Password", path: "/change-password" },
+  ],
+  DOCTOR: [
+    { label: "Dashboard", path: "/dashboard" },
+    { label: "My Courses", path: "/doctor/courses" },
+    { label: "Course Catalog", path: "/courses" },
+    { label: "Profile", path: "/profile" },
+    { label: "Change Password", path: "/change-password" },
+  ],
+  ADMIN: [
+    { label: "Manage Users", path: "/admin/users" },
+    { label: "Manage Courses", path: "/admin/courses" },
+    { label: "Course Catalog", path: "/courses" },
+    { label: "Profile", path: "/profile" },
+    { label: "Change Password", path: "/change-password" },
+  ],
+};
+
 function MainLayout({ role, username, children }: MainLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [activeLink, setActiveLink] = useState("Dashboard");
-
   const [darkMode, setDarkMode] = useState(() => {
     return localStorage.getItem("theme") === "dark";
   });
 
   const navigate = useNavigate();
+  const location = useLocation();
   const { logout } = useAuth();
 
-  // Save the selected theme
   useEffect(() => {
     localStorage.setItem("theme", darkMode ? "dark" : "light");
   }, [darkMode]);
 
-  // Logout and clear the authentication session
   const handleLogout = () => {
     logout();
     navigate("/login", { replace: true });
-  };
-
-  const navLinks: Record<UserRole, string[]> = {
-    STUDENT: ["Dashboard", "Courses", "Schedule"],
-    DOCTOR: ["Dashboard", "My Courses"],
-    ADMIN: ["Dashboard", "Users", "Courses"],
   };
 
   return (
@@ -53,7 +73,12 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
             ☰
           </button>
 
-          <div className="brand">
+          <div
+            className="brand"
+            onClick={() => navigate(getHomeRouteForRole(role))}
+            style={{ cursor: "pointer" }}
+            title="Go to Home"
+          >
             <img
               src="/unilogo.png"
               alt="University Logo"
@@ -75,17 +100,19 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
             </span>
           </button>
 
-          <div className="user-badge">
+          <div
+            className="user-badge"
+            onClick={() => navigate("/profile")}
+            style={{ cursor: "pointer" }}
+            title="View Profile"
+          >
             <span className="user-avatar">
               {username.charAt(0).toUpperCase()}
             </span>
             <span className="user-name">{username}</span>
           </div>
 
-          <button
-            className="logout-btn"
-            onClick={handleLogout}
-          >
+          <button className="logout-btn" onClick={handleLogout}>
             Logout
           </button>
         </div>
@@ -96,16 +123,19 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
           <div className="sidebar-role-badge">{role}</div>
 
           <nav className="sidebar-nav">
-            {navLinks[role].map((link) => (
-              <button
-                key={link}
-                className={`nav-link ${activeLink === link ? "active" : ""}`}
-                onClick={() => setActiveLink(link)}
-              >
-                <span className="nav-dot" />
-                <span>{link}</span>
-              </button>
-            ))}
+            {NAV_LINKS[role].map((item) => {
+              const isActive = location.pathname === item.path;
+              return (
+                <button
+                  key={item.path}
+                  className={`nav-link ${isActive ? "active" : ""}`}
+                  onClick={() => navigate(item.path)}
+                >
+                  <span className="nav-dot" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
           </nav>
         </aside>
 

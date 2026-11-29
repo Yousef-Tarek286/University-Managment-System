@@ -1,6 +1,6 @@
-
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { getHomeRouteForRole } from "../utils/navigation";
 
 type ProtectedRouteProps = {
   allowedRoles: string[];
@@ -9,21 +9,17 @@ type ProtectedRouteProps = {
 export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   const { user, isLoading } = useAuth();
 
-  // Wait until the saved login session has been checked.
   if (isLoading) {
     return <div>Loading...</div>;
   }
 
-  // Not logged in: send to login page.
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  // Logged in, but role is not allowed.
   if (!allowedRoles.includes(user.role)) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={getHomeRouteForRole(user.role)} replace />;
   }
 
-  // User is authenticated and has an allowed role.
   return <Outlet />;
 }

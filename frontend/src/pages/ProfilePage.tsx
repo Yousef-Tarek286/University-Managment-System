@@ -2,7 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import MainLayout from "../components/layout/MainLayout";
+import { useAuth } from "../context/AuthContext";
 import "./ProfilePage.css";
+
+type UserRole = "STUDENT" | "DOCTOR" | "ADMIN";
+
+function normalizeRole(role?: string): UserRole {
+  if (role === "DOCTOR" || role === "ADMIN" || role === "STUDENT") {
+    return role;
+  }
+  return "STUDENT";
+}
 
 type User = {
   id: number;
@@ -14,6 +25,9 @@ type User = {
 
 export default function ProfilePage() {
   const navigate = useNavigate();
+  const { user: authUser } = useAuth();
+  const layoutRole = normalizeRole(authUser?.role);
+  const layoutUsername = authUser?.fullName || "User";
 
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -71,46 +85,48 @@ export default function ProfilePage() {
   }
 
   return (
-    <main className="profile-page">
-      <div className="profile-card">
+    <MainLayout role={layoutRole} username={layoutUsername}>
+      <div className="profile-page">
+        <div className="profile-card">
 
-        {/* Profile Header */}
-        <div className="profile-header">
-          <div className="profile-avatar">
-            {user.fullName.charAt(0).toUpperCase()}
+          {/* Profile Header */}
+          <div className="profile-header">
+            <div className="profile-avatar">
+              {user.fullName.charAt(0).toUpperCase()}
+            </div>
+
+            <h1>My Profile</h1>
+            <p>{user.fullName}</p>
           </div>
 
-          <h1>My Profile</h1>
-          <p>{user.fullName}</p>
+          {/* Account Information */}
+          <div className="profile-content">
+            <h2>Account Information</h2>
+
+            {[
+              ["Full Name", user.fullName],
+              ["Email", user.email],
+              ["Account ID", user.id],
+              ["Role", user.role],
+              ["Status", user.isActive ? "Active" : "Inactive"],
+            ].map(([label, value]) => (
+              <div className="profile-info" key={label}>
+                <p className="profile-info-label">{label}</p>
+                <p className="profile-info-value">{value}</p>
+              </div>
+            ))}
+
+            {/* Change Password Button */}
+            <button
+              type="button"
+              onClick={() => navigate("/change-password")}
+            >
+              Change Password
+            </button>
+          </div>
+
         </div>
-
-        {/* Account Information */}
-        <div className="profile-content">
-          <h2>Account Information</h2>
-
-          {[
-            ["Full Name", user.fullName],
-            ["Email", user.email],
-            ["Account ID", user.id],
-            ["Role", user.role],
-            ["Status", user.isActive ? "Active" : "Inactive"],
-          ].map(([label, value]) => (
-            <div className="profile-info" key={label}>
-              <p className="profile-info-label">{label}</p>
-              <p className="profile-info-value">{value}</p>
-            </div>
-          ))}
-
-          {/* Change Password Button */}
-          <button
-            type="button"
-            onClick={() => navigate("/change-password")}
-          >
-            Change Password
-          </button>
-        </div>
-
       </div>
-    </main>
+    </MainLayout>
   );
 }

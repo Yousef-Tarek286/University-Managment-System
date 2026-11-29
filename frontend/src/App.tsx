@@ -1,7 +1,7 @@
-
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import { getHomeRouteForRole } from "./utils/navigation";
 
 import { LoginPage } from "./pages/LoginPage";
 import { AvailableCoursesPage } from "./pages/AvailableCoursesPage";
@@ -15,12 +15,17 @@ import DoctorDashboard from "./pages/DoctorDashboard";
 import ProfilePage from "./pages/ProfilePage";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
 
+function HomeRedirect() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <div>Loading...</div>;
+  if (!user) return <Navigate to="/login" replace />;
+  return <Navigate to={getHomeRouteForRole(user.role)} replace />;
+}
+
 function DashboardRoute() {
   const { user } = useAuth();
 
-  return user?.role === "DOCTOR"
-    ? <DoctorDashboard />
-    : <StudentDashboard />;
+  return user?.role === "DOCTOR" ? <DoctorDashboard /> : <StudentDashboard />;
 }
 
 function App() {
@@ -29,15 +34,25 @@ function App() {
       <BrowserRouter>
         <Routes>
           {/* Default route */}
-          <Route path="/" element={<Navigate to="/courses" replace />} />
+          <Route path="/" element={<HomeRedirect />} />
 
           {/* Public routes */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/courses" element={<AvailableCoursesPage />} />
-          <Route path="/courses/:id" element={<CourseDetailsPage />} />
+
+          {/* Authenticated course details */}
+          <Route
+            element={
+              <ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />
+            }
+          >
+            <Route path="/courses/:id" element={<CourseDetailsPage />} />
+          </Route>
 
           {/* Student and Doctor routes */}
-          <Route element={<ProtectedRoute allowedRoles={["STUDENT", "DOCTOR"]} />}>
+          <Route
+            element={<ProtectedRoute allowedRoles={["STUDENT", "DOCTOR"]} />}
+          >
             <Route path="/dashboard" element={<DashboardRoute />} />
           </Route>
 
@@ -57,15 +72,18 @@ function App() {
             <Route path="/doctor/courses" element={<DoctorCoursesPage />} />
           </Route>
 
-          {/* Profile route - all authenticated users */}
-          <Route element={<ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />}>
+          {/* Profile & Password routes - all authenticated users */}
+          <Route
+            element={
+              <ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />
+            }
+          >
             <Route path="/profile" element={<ProfilePage />} />
-          </Route>
-
-          {/* Change Password route - all authenticated users */}
-          <Route element={<ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />}>
             <Route path="/change-password" element={<ChangePasswordPage />} />
           </Route>
+
+          {/* Fallback */}
+          <Route path="*" element={<HomeRedirect />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
@@ -73,4 +91,3 @@ function App() {
 }
 
 export default App;
-
