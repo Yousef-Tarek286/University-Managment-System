@@ -9,6 +9,7 @@ import materialRoutes from "./src/routes/material.routes.js";
 import enrollmentRoutes from "./src/routes/enrollment.routes.js";
 import doctorRoutes from "./src/routes/doctor.routes.js";
 import semesterRoutes from "./src/routes/semester.routes.js";
+import authRoutes from "./src/routes/auth.routes.js";
 
 // Initialize Express
 const app = express();
@@ -92,6 +93,7 @@ app.use("/api", materialRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api", doctorRoutes);
 app.use("/api/semesters", semesterRoutes);
+app.use("/api/auth", authRoutes);
 
 // 1. Create an announcement (course-specific or system-wide)
 app.post("/api/announcements", async (req, res) => {
