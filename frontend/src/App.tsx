@@ -5,7 +5,7 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 
 import { LoginPage } from "./pages/LoginPage";
 import { AvailableCoursesPage } from "./pages/AvailableCoursesPage";
-import MyCoursesPage from "./pages/MyCoursesPage";
+import { MyCoursesPage } from "./pages/MyCoursesPage";
 import CourseDetailsPage from "./pages/CourseDetailsPage";
 import AdminCoursesPage from "./pages/AdminCoursesPage";
 import AdminUsersPage from "./pages/AdminUsersPage";

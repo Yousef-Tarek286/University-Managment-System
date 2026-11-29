@@ -5,9 +5,30 @@
 import * as enrollmentService from "../services/enrollment.service.js";
 
 /**
+ * POST /api/enrollments
+ * Body: { courseId }
+ */
+const register = async (req, res, next) => {
+  try {
+    const result = await enrollmentService.registerForCourse({
+      studentId: req.user.id, // Always trust verified JWT user, never req.body
+      courseId: req.body?.courseId,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: `Successfully enrolled in ${result.course.courseCode}`,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * GET /api/enrollments/my-courses
  */
-const getMyCourses = async (req, res) => {
+const getMyCourses = async (req, res, next) => {
   try {
     const courses = await enrollmentService.getMyCourses(req.user.id);
 
@@ -17,12 +38,28 @@ const getMyCourses = async (req, res) => {
       data: courses,
     });
   } catch (error) {
-    console.error("Error fetching enrolled courses:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Failed to retrieve enrolled courses",
-    });
+    next(error);
   }
 };
 
-export { getMyCourses };
+/**
+ * DELETE /api/enrollments/:id
+ */
+const dropCourse = async (req, res, next) => {
+  try {
+    const result = await enrollmentService.dropCourse({
+      enrollmentId: req.params.id,
+      studentId: req.user.id,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Course dropped successfully",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export { register, getMyCourses, dropCourse };

@@ -1,122 +1,126 @@
+// =================================================================
+// pages/MyCoursesPage.tsx — Student's Enrolled Courses (STU-04)
+// =================================================================
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import axios from "axios";
-import MainLayout from "../components/layout/MainLayout";
 import { CourseCard } from "../components/CourseCard";
-import LoadingSpinner from "../components/layout/common/LoadingSpinner";
 import { useAuth } from "../context/AuthContext";
-import { getMyCourses } from "../services/enrollmentService";
-import type { EnrolledCourse } from "../types/course";
+import {
+  dropCourse,
+  getApiErrorMessage,
+  getMyCourses,
+} from "../services/enrollmentService";
+import type { Course, EnrolledCourse } from "../types/course";
 import "./AvailableCoursesPage.css";
-
-type UserRole = "STUDENT" | "DOCTOR" | "ADMIN";
-
-function normalizeRole(role?: string): UserRole {
-  if (role === "DOCTOR" || role === "ADMIN" || role === "STUDENT") {
-    return role;
-  }
-  return "STUDENT";
-}
 
 export function MyCoursesPage() {
   const { user } = useAuth();
-  const role = normalizeRole(user?.role);
-  const username = user?.fullName || "Guest";
+  const isStudent = user?.role === "STUDENT";
 
   const [courses, setCourses] = useState<EnrolledCourse[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [droppingId, setDroppingId] = useState<number | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
-    const fetchEnrolledCourses = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const data = await getMyCourses();
-        setCourses(data);
-      } catch (err) {
-        const message = axios.isAxiosError(err)
-          ? err.response?.data?.message || "Failed to load enrolled courses."
-          : "Failed to load enrolled courses.";
-        setError(message);
-      } finally {
-        setLoading(false);
-      }
-    };
+    if (!isStudent) {
+      setIsLoading(false);
+      return;
+    }
 
-    fetchEnrolledCourses();
-  }, []);
+    setIsLoading(true);
+    getMyCourses()
+      .then((data) => setCourses(data))
+      .catch((err) => {
+        setFeedback({
+          type: "error",
+          text: getApiErrorMessage(err, "Unable to load your enrolled courses"),
+        });
+      })
+      .finally(() => setIsLoading(false));
+  }, [isStudent]);
+
+  const handleDrop = async (course: Course) => {
+    const target = courses.find((c) => c.id === course.id);
+    if (!target) return;
+
+    if (!window.confirm(`Drop ${target.courseCode} — ${target.courseName}?`)) {
+      return;
+    }
+
+    setFeedback(null);
+    setDroppingId(target.id);
+    try {
+      const res = await dropCourse(target.enrollmentId);
+      setCourses((prev) => prev.filter((c) => c.id !== target.id));
+      setFeedback({ type: "success", text: res.message });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: getApiErrorMessage(err, "Failed to drop course"),
+      });
+    } finally {
+      setDroppingId(null);
+    }
+  };
 
   return (
-    <MainLayout role={role} username={username}>
-      <div className="catalog-page">
-        <div className="catalog-header">
-          <div>
-            <h1 className="catalog-title">My Enrolled Courses</h1>
-            <p className="catalog-subtitle">
-              View the courses you are currently enrolled in for this semester.
-            </p>
-          </div>
-          <Link
-            to="/courses"
-            className="btn btn-primary"
-            style={{ textDecoration: "none" }}
-          >
-            Browse Catalog
+    <div className="catalog-page">
+      <header className="catalog-header">
+        <div>
+          <h1>My Enrolled Courses</h1>
+          <p>Manage your registered courses for the current semester.</p>
+        </div>
+        <div className="header-actions">
+          <span className="course-count-pill">
+            {courses.length} Enrolled
+          </span>
+          <Link to="/courses" className="header-nav-link">
+            Browse Courses
           </Link>
         </div>
+      </header>
 
-        {loading && <LoadingSpinner message="Loading your enrolled courses..." />}
+      {feedback && (
+        <div
+          className={
+            feedback.type === "success" ? "catalog-success" : "catalog-error"
+          }
+        >
+          {feedback.text}
+        </div>
+      )}
 
-        {!loading && error && (
-          <div
-            style={{
-              padding: "16px",
-              borderRadius: "10px",
-              backgroundColor: "#fee2e2",
-              color: "#b91c1c",
-              fontWeight: 500,
-            }}
-          >
-            {error}
-          </div>
-        )}
-
-        {!loading && !error && courses.length === 0 && (
-          <div
-            style={{
-              padding: "32px",
-              textAlign: "center",
-              borderRadius: "12px",
-              border: "1px solid #e2e8f0",
-              backgroundColor: "#ffffff",
-            }}
-          >
-            <h2 style={{ marginTop: 0 }}>No Enrolled Courses Yet</h2>
-            <p style={{ color: "#64748b", marginBottom: "20px" }}>
-              You haven&apos;t enrolled in any courses yet. Browse the catalog to
-              find available courses.
-            </p>
-            <Link
-              to="/courses"
-              className="btn btn-primary"
-              style={{ textDecoration: "none" }}
-            >
-              Browse Available Courses
-            </Link>
-          </div>
-        )}
-
-        {!loading && !error && courses.length > 0 && (
-          <div className="courses-grid">
-            {courses.map((course) => (
-              <CourseCard key={course.enrollmentId} course={course} />
-            ))}
-          </div>
-        )}
-      </div>
-    </MainLayout>
+      {!isStudent ? (
+        <div className="catalog-state">
+          Please <Link to="/login">sign in as a student</Link> to view your enrolled courses.
+        </div>
+      ) : isLoading ? (
+        <div className="catalog-state">Loading your courses...</div>
+      ) : courses.length === 0 ? (
+        <div className="catalog-state">
+          You are not enrolled in any courses yet.{" "}
+          <Link to="/courses">Browse available courses</Link> to register.
+        </div>
+      ) : (
+        <section className="courses-grid">
+          {courses.map((course) => (
+            <CourseCard
+              key={course.id}
+              course={course}
+              showActions
+              isAuthenticatedStudent
+              isEnrolled
+              isActionLoading={droppingId === course.id}
+              onDrop={handleDrop}
+            />
+          ))}
+        </section>
+      )}
+    </div>
   );
 }
-
-export default MyCoursesPage;

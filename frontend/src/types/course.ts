@@ -1,9 +1,5 @@
 // =================================================================
-// types/course.ts — TypeScript Interfaces for Courses & Semesters
-//
-// Why define interfaces?
-// TypeScript checks that our frontend code uses the exact same
-// property names that our Express backend sends in JSON.
+// types/course.ts — TypeScript Interfaces for Courses & Enrollments
 // =================================================================
 
 export interface CourseDoctor {
@@ -37,8 +33,29 @@ export interface EnrolledCourse extends Course {
   enrollmentDate: string;
 }
 
+export interface EnrollResponse {
+  enrollmentId: number;
+  status: "ENROLLED" | "DROPPED" | "COMPLETED";
+  enrollmentDate: string;
+  course: {
+    id: number;
+    courseCode: string;
+    courseName: string;
+    capacity: number;
+    enrolledCount: number;
+    remainingSeats: number;
+  };
+}
+
+export interface DropResponse {
+  id: number;
+  courseId: number;
+  status: "DROPPED";
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   message: string;
   data: T;
 }
+

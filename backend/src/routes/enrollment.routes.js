@@ -20,4 +20,10 @@ router.use(authenticateToken, authorizeRole("STUDENT"));
 // GET /api/enrollments/my-courses — list student's active enrollments
 router.get("/my-courses", enrollmentController.getMyCourses);
 
+// POST /api/enrollments — enroll in a course ({ courseId })
+router.post("/", enrollmentController.register);
+
+// DELETE /api/enrollments/:id — drop an active enrollment
+router.delete("/:id", enrollmentController.dropCourse);
+
 export default router;
