@@ -10,7 +10,7 @@ import enrollmentRoutes from "./src/routes/enrollment.routes.js";
 import doctorRoutes from "./src/routes/doctor.routes.js";
 import semesterRoutes from "./src/routes/semester.routes.js";
 import authRoutes from "./src/routes/auth.routes.js";
-
+import userRoutes from "./src/routes/user.routes.js";
 // Initialize Express
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -157,7 +157,7 @@ app.get("/api/announcements/feed", async (req, res) => {
         return res.status(500).json({ error: "Failed to fetch feed" });
     }
 });
-
+app.use("/api/users", userRoutes);
 // Start server
 app.listen(PORT, () => {
   console.log(`Backend running at http://localhost:${PORT}`);
