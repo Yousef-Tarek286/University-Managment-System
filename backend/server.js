@@ -12,7 +12,10 @@ import semesterRoutes from "./src/routes/semester.routes.js";
 import authRoutes from "./src/routes/auth.routes.js";
 import userRoutes from "./src/routes/user.routes.js";
 import errorHandler from "./src/middleware/errorHandler.js";
-import { authenticateToken } from "./src/middleware/auth.middleware.js";
+import {
+  authenticateToken,
+  authorizeRole,
+} from "./src/middleware/auth.middleware.js";
 // Initialize Express
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -98,32 +101,59 @@ app.use("/api/semesters", semesterRoutes);
 app.use("/api/auth", authRoutes);
 
 // 1. Create an announcement (course-specific or system-wide)
-app.post("/api/announcements", async (req, res) => {
+app.post(
+  "/api/announcements",
+  authenticateToken,
+  authorizeRole("DOCTOR", "ADMIN"),
+  async (req, res) => {
     try {
-        const { title, content, courseId, createdById } = req.body;
+      const { title, content, courseId } = req.body;
 
-        if (!title || !content) {
-            return res.status(400).json({ error: "Title and content are required" });
-        }
+      if (!title || !content) {
+        return res
+          .status(400)
+          .json({ error: "Title and content are required" });
+      }
 
-        const announcement = await prisma.announcement.create({
-            data: {
-                title,
-                content,
-                courseId: courseId ? Number(courseId) : null,
-                createdById: Number(createdById) || 1,
-            },
-            include: {
-                createdBy: { select: { fullName: true, role: true } },
-            },
+      const parsedCourseId = courseId ? Number(courseId) : null;
+      if (parsedCourseId !== null) {
+        const course = await prisma.course.findUnique({
+          where: { id: parsedCourseId },
+          select: { id: true, doctorId: true },
         });
+        if (!course) {
+          return res.status(404).json({ error: "Course not found" });
+        }
+        if (req.user.role === "DOCTOR" && course.doctorId !== req.user.id) {
+          return res
+            .status(403)
+            .json({ error: "You are not assigned to this course" });
+        }
+      } else if (req.user.role !== "ADMIN") {
+        return res.status(403).json({
+          error: "Only administrators can post system-wide announcements",
+        });
+      }
 
-        return res.status(201).json(announcement);
+      const announcement = await prisma.announcement.create({
+        data: {
+          title: title.trim(),
+          content: content.trim(),
+          courseId: parsedCourseId,
+          createdById: req.user.id,
+        },
+        include: {
+          createdBy: { select: { fullName: true, role: true } },
+        },
+      });
+
+      return res.status(201).json(announcement);
     } catch (error) {
-        console.error("Create announcement error:", error);
-        return res.status(500).json({ error: "Failed to create announcement" });
+      console.error("Create announcement error:", error);
+      return res.status(500).json({ error: "Failed to create announcement" });
     }
-});
+  }
+);
 
 // 2. Get announcements for a specific course
 app.get("/api/courses/:id/announcements", authenticateToken, async (req, res) => {
@@ -174,21 +204,44 @@ app.get("/api/courses/:id/announcements", authenticateToken, async (req, res) =>
     }
 });
 
-// 3. Get announcements feed (system-wide + enrolled courses)
-app.get("/api/announcements/feed", async (req, res) => {
-    try {
-        const announcements = await prisma.announcement.findMany({
-            include: {
-                createdBy: { select: { fullName: true, role: true } },
-                course: { select: { code: true, name: true } },
-            },
-            orderBy: { createdAt: "desc" },
-        });
-        return res.status(200).json(announcements);
-    } catch (error) {
-        console.error("Get announcements feed error:", error);
-        return res.status(500).json({ error: "Failed to fetch feed" });
+// 3. Get announcements feed (system-wide + enrolled/assigned courses)
+app.get("/api/announcements/feed", authenticateToken, async (req, res) => {
+  try {
+    let where = {};
+
+    if (req.user.role === "STUDENT") {
+      const enrollments = await prisma.enrollment.findMany({
+        where: { studentId: req.user.id, status: "ENROLLED" },
+        select: { courseId: true },
+      });
+      const courseIds = enrollments.map((e) => e.courseId);
+      where = {
+        OR: [{ courseId: null }, { courseId: { in: courseIds } }],
+      };
+    } else if (req.user.role === "DOCTOR") {
+      const courses = await prisma.course.findMany({
+        where: { doctorId: req.user.id },
+        select: { id: true },
+      });
+      const courseIds = courses.map((c) => c.id);
+      where = {
+        OR: [{ courseId: null }, { courseId: { in: courseIds } }],
+      };
     }
+
+    const announcements = await prisma.announcement.findMany({
+      where,
+      include: {
+        createdBy: { select: { fullName: true, role: true } },
+        course: { select: { courseCode: true, courseName: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    return res.status(200).json(announcements);
+  } catch (error) {
+    console.error("Get announcements feed error:", error);
+    return res.status(500).json({ error: "Failed to fetch feed" });
+  }
 });
 app.use("/api/users", userRoutes);
 app.use(errorHandler);

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import axios from "axios";
 import Card from "../layout/common/Card";
+import api from "../../services/api";
 
 interface Announcement {
   id: number;
@@ -20,22 +22,28 @@ interface AnnouncementFeedProps {
 function AnnouncementFeed({ courseId, refreshKey = 0 }: AnnouncementFeedProps) {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchAnnouncements = async () => {
       try {
         setLoading(true);
-        const url = courseId
-          ? `http://localhost:3000/api/courses/${courseId}/announcements`
-          : `http://localhost:3000/api/announcements/feed`;
+        setError(null);
+        const path = courseId
+          ? `/courses/${courseId}/announcements`
+          : `/announcements/feed`;
 
-        const res = await fetch(url);
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          setAnnouncements(data);
+        const res = await api.get<Announcement[]>(path);
+        if (Array.isArray(res.data)) {
+          setAnnouncements(res.data);
         }
       } catch (err) {
-        console.error("Failed to load announcements:", err);
+        const message = axios.isAxiosError(err)
+          ? err.response?.data?.error ||
+            err.response?.data?.message ||
+            "Failed to load announcements."
+          : "Failed to load announcements.";
+        setError(message);
       } finally {
         setLoading(false);
       }
@@ -45,6 +53,14 @@ function AnnouncementFeed({ courseId, refreshKey = 0 }: AnnouncementFeedProps) {
   }, [courseId, refreshKey]);
 
   if (loading) return <p>Loading announcements...</p>;
+
+  if (error) {
+    return (
+      <Card title="Announcements">
+        <p style={{ color: "#dc2626", margin: 0 }}>{error}</p>
+      </Card>
+    );
+  }
 
   if (announcements.length === 0) {
     return (
