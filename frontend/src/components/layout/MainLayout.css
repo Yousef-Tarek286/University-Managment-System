@@ -43,15 +43,6 @@
   background-color: var(--bg-hover);
 }
 
-.university-logo {
-  height: 32px;
-  width: auto;
-  max-width: 110px;
-  object-fit: contain;
-  border-radius: var(--radius-sm);
-  display: block;
-}
-
 .brand-title {
   font-family: var(--font-display);
   font-size: 1.25rem;

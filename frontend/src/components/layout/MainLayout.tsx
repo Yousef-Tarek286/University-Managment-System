@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/useTheme";
 import { getHomeRouteForRole } from "../../utils/navigation";
-import { AppIcon, type IconName } from "./common/AppIcon";
+import { AppIcon, BrandCrest, type IconName } from "./common/AppIcon";
 import "./MainLayout.css";
 
 type UserRole = "STUDENT" | "DOCTOR" | "ADMIN";
@@ -85,11 +85,7 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
             onClick={() => navigate(getHomeRouteForRole(role))}
             title="Go to Home"
           >
-            <img
-              src="/unilogo.png"
-              alt="University Logo"
-              className="university-logo"
-            />
+            <BrandCrest size={30} />
             <span className="brand-title">UniPortal</span>
           </button>
         </div>
