@@ -40,7 +40,6 @@ export function DoctorCoursesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Roster modal state
   const [isRosterOpen, setIsRosterOpen] = useState(false);
   const [rosterLoading, setRosterLoading] = useState(false);
   const [rosterError, setRosterError] = useState<string | null>(null);
@@ -88,89 +87,128 @@ export function DoctorCoursesPage() {
 
   return (
     <MainLayout role={role} username={username}>
-      <div className="doctor-courses-page">
-        <div className="doctor-page-header">
-          <div>
-            <h1>My Assigned Courses</h1>
-            <p>View your assigned courses, class rosters, and course materials.</p>
+      <div className="page-container">
+        <header className="page-header">
+          <div className="page-header-copy">
+            <h1 className="page-title">Assigned Courses</h1>
+            <p className="page-subtitle">
+              Inspect class rosters, manage materials, and publish updates for
+              your sections.
+            </p>
           </div>
-          <Link
-            to="/dashboard"
-            className="btn btn-secondary"
-            style={{ textDecoration: "none" }}
-          >
-            Back to Dashboard
-          </Link>
-        </div>
+          <div className="page-header-actions">
+            <span className="badge badge-neutral badge-pill">
+              {courses.length} {courses.length === 1 ? "Course" : "Courses"}
+            </span>
+            <Link to="/dashboard" className="btn btn-secondary btn-link">
+              Back to Dashboard
+            </Link>
+          </div>
+        </header>
 
         {role !== "DOCTOR" ? (
           <Card title="Access Restricted">
-            <p style={{ color: "#b91c1c", margin: 0 }}>
+            <div className="alert alert-error">
               Only doctors can view assigned courses and class rosters.
-            </p>
+            </div>
           </Card>
         ) : (
           <>
             {loading && <LoadingSpinner message="Loading assigned courses..." />}
 
             {!loading && error && (
-              <Card title="Error">
-                <p style={{ color: "#b91c1c", margin: 0 }}>{error}</p>
+              <Card title="Unable to Load Courses">
+                <div className="alert alert-error">{error}</div>
               </Card>
             )}
 
             {!loading && !error && courses.length === 0 && (
-              <Card title="No Assigned Courses">
-                <p style={{ margin: 0, color: "#64748b" }}>
-                  You do not have any courses assigned to you yet.
-                </p>
-              </Card>
+              <div className="empty-state">
+                <p>You do not have any courses assigned to you yet.</p>
+              </div>
             )}
 
             {!loading && !error && courses.length > 0 && (
               <div className="doctor-courses-grid">
-                {courses.map((course) => (
-                  <article key={course.id} className="doctor-course-card">
-                    <div className="doctor-course-badges">
-                      <span className="doctor-course-code">
-                        {course.courseCode}
-                      </span>
-                      <span className="doctor-course-semester">
-                        {course.semester?.name || "No Semester"}
-                      </span>
-                    </div>
+                {courses.map((course) => {
+                  const fillPercentage =
+                    course.capacity > 0
+                      ? Math.min(
+                          100,
+                          Math.round((course.enrolledCount / course.capacity) * 100)
+                        )
+                      : 0;
 
-                    <h2 className="doctor-course-title">{course.courseName}</h2>
-                    <p className="doctor-course-desc">
-                      {course.description || "No course description provided."}
-                    </p>
+                  return (
+                    <article key={course.id} className="doctor-course-card">
+                      <div className="doctor-course-top">
+                        <div className="doctor-course-badges">
+                          <span className="badge badge-code">
+                            {course.courseCode}
+                          </span>
+                          <span className="badge badge-neutral">
+                            {course.semester?.name || "Unassigned"}
+                          </span>
+                        </div>
+                        <span
+                          className={`badge badge-pill ${
+                            course.status === "ACTIVE"
+                              ? "badge-success"
+                              : "badge-neutral"
+                          }`}
+                        >
+                          {course.status === "ACTIVE" ? "Active" : "Archived"}
+                        </span>
+                      </div>
 
-                    <div className="doctor-course-stats">
-                      <strong>{course.enrolledCount}</strong> / {course.capacity}{" "}
-                      students enrolled ({course.status})
-                    </div>
+                      <div className="doctor-course-body">
+                        <h2 className="doctor-course-title">
+                          {course.courseName}
+                        </h2>
+                        <p className="doctor-course-desc">
+                          {course.description ||
+                            "No course description provided."}
+                        </p>
+                      </div>
 
-                    <div className="doctor-course-actions">
-                      <Button
-                        variant="primary"
-                        onClick={() => handleOpenRoster(course.id)}
-                      >
-                        View Roster
-                      </Button>
-                      <Link
-                        to={`/courses/${course.id}`}
-                        className="btn btn-secondary"
-                        style={{ textDecoration: "none" }}
-                      >
-                        Course Details
-                      </Link>
-                    </div>
-                  </article>
-                ))}
+                      <div className="doctor-capacity-block">
+                        <div className="doctor-capacity-text">
+                          <span>
+                            <strong>{course.enrolledCount}</strong> /{" "}
+                            {course.capacity} students enrolled
+                          </span>
+                          <span>{fillPercentage}%</span>
+                        </div>
+                        <div className="doctor-capacity-track">
+                          <div
+                            className="doctor-capacity-fill"
+                            style={{ width: `${fillPercentage}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="doctor-course-actions">
+                        <Button
+                          variant="primary"
+                          onClick={() => handleOpenRoster(course.id)}
+                        >
+                          View Roster
+                        </Button>
+                        <Link
+                          to={`/courses/${course.id}`}
+                          className="btn btn-secondary btn-link"
+                        >
+                          Course Details
+                        </Link>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
 
             <Modal
+              size="lg"
               title={
                 selectedRoster
                   ? `Class Roster — ${selectedRoster.course.courseCode} (${selectedRoster.students.length})`
@@ -184,24 +222,24 @@ export function DoctorCoursesPage() {
               )}
 
               {!rosterLoading && rosterError && (
-                <p style={{ color: "#b91c1c", margin: 0 }}>{rosterError}</p>
+                <div className="alert alert-error">{rosterError}</div>
               )}
 
               {!rosterLoading &&
                 !rosterError &&
                 selectedRoster &&
                 selectedRoster.students.length === 0 && (
-                  <p style={{ color: "#64748b", margin: 0 }}>
-                    No students are currently enrolled in this course.
-                  </p>
+                  <div className="empty-state">
+                    <p>No students are currently enrolled in this course.</p>
+                  </div>
                 )}
 
               {!rosterLoading &&
                 !rosterError &&
                 selectedRoster &&
                 selectedRoster.students.length > 0 && (
-                  <div className="roster-table-wrapper">
-                    <table className="roster-table">
+                  <div className="data-table-wrapper">
+                    <table className="data-table">
                       <thead>
                         <tr>
                           <th>Name</th>

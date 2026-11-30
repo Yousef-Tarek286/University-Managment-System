@@ -49,7 +49,6 @@ export function AdminCoursesPage() {
     text: string;
   } | null>(null);
 
-  // Add Course form state
   const [courseCode, setCourseCode] = useState("");
   const [courseName, setCourseName] = useState("");
   const [capacity, setCapacity] = useState("30");
@@ -58,7 +57,6 @@ export function AdminCoursesPage() {
   const [description, setDescription] = useState("");
   const [submittingCourse, setSubmittingCourse] = useState(false);
 
-  // Add Semester form state
   const [semesterName, setSemesterName] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -202,45 +200,56 @@ export function AdminCoursesPage() {
 
   return (
     <MainLayout role={role} username={username}>
-      <div className="admin-courses-page">
-        <div className="admin-page-header">
-          <div>
-            <h1>Admin Course &amp; Semester Management</h1>
-            <p>Create courses, assign doctors, manage semesters, and archive completed courses.</p>
+      <div className="page-container">
+        <header className="page-header">
+          <div className="page-header-copy">
+            <h1 className="page-title">Course &amp; Semester Management</h1>
+            <p className="page-subtitle">
+              Create courses, assign faculty instructors, configure semesters,
+              and archive past offerings.
+            </p>
           </div>
-          <Link
-            to="/courses"
-            className="btn btn-secondary"
-            style={{ textDecoration: "none" }}
-          >
-            View Student Catalog
-          </Link>
-        </div>
+          <div className="page-header-actions">
+            <Link to="/courses" className="btn btn-secondary btn-link">
+              View Catalog
+            </Link>
+          </div>
+        </header>
 
         {role !== "ADMIN" ? (
           <Card title="Access Restricted">
-            <p style={{ color: "#b91c1c", margin: 0 }}>
+            <div className="alert alert-error">
               Only administrators can access course and semester management.
-            </p>
+            </div>
           </Card>
         ) : (
           <>
             {banner && (
-              <div className={`admin-alert ${banner.type}`}>{banner.text}</div>
+              <div
+                className={`alert ${
+                  banner.type === "success" ? "alert-success" : "alert-error"
+                }`}
+              >
+                {banner.text}
+              </div>
             )}
 
             {loading ? (
               <LoadingSpinner message="Loading courses and semesters..." />
             ) : (
               <>
-                <Card title="Add Course">
+                <Card
+                  title="Add Course"
+                  subtitle="Create a new course section and optionally assign a semester and instructor."
+                >
                   <form onSubmit={handleCreateCourse}>
-                    <div className="admin-form-grid">
-                      <div className="admin-field">
+                    <div className="form-grid">
+                      <div className="form-field">
                         <label htmlFor="courseCode">Course Code</label>
                         <input
                           id="courseCode"
                           type="text"
+                          className="form-control"
                           placeholder="e.g. CS201"
                           value={courseCode}
                           onChange={(e) => setCourseCode(e.target.value)}
@@ -248,11 +257,12 @@ export function AdminCoursesPage() {
                         />
                       </div>
 
-                      <div className="admin-field">
+                      <div className="form-field">
                         <label htmlFor="courseName">Course Name</label>
                         <input
                           id="courseName"
                           type="text"
+                          className="form-control"
                           placeholder="e.g. Data Structures"
                           value={courseName}
                           onChange={(e) => setCourseName(e.target.value)}
@@ -260,11 +270,12 @@ export function AdminCoursesPage() {
                         />
                       </div>
 
-                      <div className="admin-field">
+                      <div className="form-field">
                         <label htmlFor="capacity">Capacity</label>
                         <input
                           id="capacity"
                           type="number"
+                          className="form-control"
                           min={1}
                           value={capacity}
                           onChange={(e) => setCapacity(e.target.value)}
@@ -272,14 +283,15 @@ export function AdminCoursesPage() {
                         />
                       </div>
 
-                      <div className="admin-field">
+                      <div className="form-field">
                         <label htmlFor="semesterId">Semester</label>
                         <select
                           id="semesterId"
+                          className="form-control"
                           value={semesterId}
                           onChange={(e) => setSemesterId(e.target.value)}
                         >
-                          <option value="">-- Unassigned --</option>
+                          <option value="">Unassigned</option>
                           {semesters.map((s) => (
                             <option key={s.id} value={s.id}>
                               {s.name}
@@ -288,14 +300,15 @@ export function AdminCoursesPage() {
                         </select>
                       </div>
 
-                      <div className="admin-field">
-                        <label htmlFor="doctorId">Assign Doctor</label>
+                      <div className="form-field">
+                        <label htmlFor="doctorId">Assign Instructor</label>
                         <select
                           id="doctorId"
+                          className="form-control"
                           value={doctorId}
                           onChange={(e) => setDoctorId(e.target.value)}
                         >
-                          <option value="">-- Unassigned --</option>
+                          <option value="">Unassigned</option>
                           {doctors.map((d) => (
                             <option key={d.id} value={d.id}>
                               {d.fullName} ({d.email})
@@ -304,11 +317,12 @@ export function AdminCoursesPage() {
                         </select>
                       </div>
 
-                      <div className="admin-field full-width">
+                      <div className="form-field full-width">
                         <label htmlFor="description">Description</label>
                         <textarea
                           id="description"
                           rows={2}
+                          className="form-control"
                           placeholder="Optional course description..."
                           value={description}
                           onChange={(e) => setDescription(e.target.value)}
@@ -316,31 +330,36 @@ export function AdminCoursesPage() {
                       </div>
                     </div>
 
-                    <div className="admin-form-actions">
-                      <button
+                    <div className="form-actions">
+                      <Button
                         type="submit"
-                        className="btn btn-primary"
+                        variant="primary"
                         disabled={submittingCourse}
                       >
-                        {submittingCourse ? "Creating..." : "Add Course"}
-                      </button>
+                        {submittingCourse ? "Creating..." : "Create Course"}
+                      </Button>
                     </div>
                   </form>
                 </Card>
 
-                <Card title="All Courses">
+                <Card
+                  title="All Courses"
+                  subtitle={`${courses.length} total courses configured`}
+                >
                   {courses.length === 0 ? (
-                    <p>No courses found.</p>
+                    <div className="empty-state">
+                      <p>No courses found.</p>
+                    </div>
                   ) : (
-                    <div className="admin-table-wrapper">
-                      <table className="admin-table">
+                    <div className="data-table-wrapper">
+                      <table className="data-table">
                         <thead>
                           <tr>
                             <th>Code</th>
                             <th>Course Name</th>
-                            <th>Doctor</th>
+                            <th>Instructor</th>
                             <th>Semester</th>
-                            <th>Enrolled / Cap</th>
+                            <th>Enrolled</th>
                             <th>Status</th>
                             <th>Actions</th>
                           </tr>
@@ -349,10 +368,15 @@ export function AdminCoursesPage() {
                           {courses.map((course) => (
                             <tr key={course.id}>
                               <td>
-                                <strong>{course.courseCode}</strong>
+                                <span className="badge badge-code">
+                                  {course.courseCode}
+                                </span>
                               </td>
                               <td>
-                                <Link to={`/courses/${course.id}`}>
+                                <Link
+                                  to={`/courses/${course.id}`}
+                                  className="admin-course-link"
+                                >
                                   {course.courseName}
                                 </Link>
                               </td>
@@ -365,23 +389,28 @@ export function AdminCoursesPage() {
                               </td>
                               <td>
                                 <span
-                                  className={`status-badge ${course.status.toLowerCase()}`}
+                                  className={`badge badge-pill ${
+                                    course.status === "ACTIVE"
+                                      ? "badge-success"
+                                      : "badge-neutral"
+                                  }`}
                                 >
-                                  {course.status}
+                                  {course.status === "ACTIVE"
+                                    ? "Active"
+                                    : "Archived"}
                                 </span>
                               </td>
                               <td>
                                 {course.status === "ACTIVE" ? (
                                   <Button
                                     variant="danger"
+                                    size="sm"
                                     onClick={() => handleArchiveCourse(course)}
                                   >
                                     Archive
                                   </Button>
                                 ) : (
-                                  <span style={{ color: "#94a3b8" }}>
-                                    Archived
-                                  </span>
+                                  <span className="muted-action">Archived</span>
                                 )}
                               </td>
                             </tr>
@@ -392,17 +421,21 @@ export function AdminCoursesPage() {
                   )}
                 </Card>
 
-                <Card title="Semesters & Registration Periods">
+                <Card
+                  title="Semesters & Registration Periods"
+                  subtitle="Define academic terms and control student enrollment windows."
+                >
                   <form
                     onSubmit={handleCreateSemester}
-                    style={{ marginBottom: "20px" }}
+                    className="admin-semester-form"
                   >
-                    <div className="admin-form-grid">
-                      <div className="admin-field">
+                    <div className="form-grid">
+                      <div className="form-field">
                         <label htmlFor="semesterName">Semester Name</label>
                         <input
                           id="semesterName"
                           type="text"
+                          className="form-control"
                           placeholder="e.g. Spring 2027"
                           value={semesterName}
                           onChange={(e) => setSemesterName(e.target.value)}
@@ -410,32 +443,35 @@ export function AdminCoursesPage() {
                         />
                       </div>
 
-                      <div className="admin-field">
+                      <div className="form-field">
                         <label htmlFor="startDate">Start Date</label>
                         <input
                           id="startDate"
                           type="date"
+                          className="form-control"
                           value={startDate}
                           onChange={(e) => setStartDate(e.target.value)}
                           required
                         />
                       </div>
 
-                      <div className="admin-field">
+                      <div className="form-field">
                         <label htmlFor="endDate">End Date</label>
                         <input
                           id="endDate"
                           type="date"
+                          className="form-control"
                           value={endDate}
                           onChange={(e) => setEndDate(e.target.value)}
                           required
                         />
                       </div>
 
-                      <div className="admin-field">
-                        <label htmlFor="regOpen">Registration Open</label>
+                      <div className="form-field">
+                        <label htmlFor="regOpen">Registration Status</label>
                         <select
                           id="regOpen"
+                          className="form-control"
                           value={registrationOpen ? "true" : "false"}
                           onChange={(e) =>
                             setRegistrationOpen(e.target.value === "true")
@@ -447,22 +483,24 @@ export function AdminCoursesPage() {
                       </div>
                     </div>
 
-                    <div className="admin-form-actions">
-                      <button
+                    <div className="form-actions">
+                      <Button
                         type="submit"
-                        className="btn btn-primary"
+                        variant="primary"
                         disabled={submittingSemester}
                       >
                         {submittingSemester ? "Creating..." : "Create Semester"}
-                      </button>
+                      </Button>
                     </div>
                   </form>
 
                   {semesters.length === 0 ? (
-                    <p>No semesters created yet.</p>
+                    <div className="empty-state">
+                      <p>No semesters created yet.</p>
+                    </div>
                   ) : (
-                    <div className="admin-table-wrapper">
-                      <table className="admin-table">
+                    <div className="data-table-wrapper">
+                      <table className="data-table">
                         <thead>
                           <tr>
                             <th>Semester</th>
@@ -483,8 +521,10 @@ export function AdminCoursesPage() {
                               </td>
                               <td>
                                 <span
-                                  className={`status-badge ${
-                                    sem.registrationOpen ? "open" : "closed"
+                                  className={`badge badge-pill ${
+                                    sem.registrationOpen
+                                      ? "badge-success"
+                                      : "badge-neutral"
                                   }`}
                                 >
                                   {sem.registrationOpen ? "Open" : "Closed"}
@@ -493,6 +533,7 @@ export function AdminCoursesPage() {
                               <td>
                                 <Button
                                   variant="secondary"
+                                  size="sm"
                                   onClick={() => handleToggleSemester(sem)}
                                 >
                                   {sem.registrationOpen

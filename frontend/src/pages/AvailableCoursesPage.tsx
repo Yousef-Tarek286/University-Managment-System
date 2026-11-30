@@ -1,12 +1,11 @@
-// =================================================================
-// pages/AvailableCoursesPage.tsx — Course Browsing & Registration
-// =================================================================
-
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import MainLayout from "../components/layout/MainLayout";
 import { CourseCard } from "../components/CourseCard";
+import LoadingSpinner from "../components/layout/common/LoadingSpinner";
+import { AppIcon, BrandCrest } from "../components/layout/common/AppIcon";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/useTheme";
 import { getAvailableCourses, getSemesters } from "../services/courseService";
 import {
   dropCourse,
@@ -19,6 +18,7 @@ import "./AvailableCoursesPage.css";
 
 export function AvailableCoursesPage() {
   const { user } = useAuth();
+  const { darkMode, toggleTheme } = useTheme();
   const isStudent = user?.role === "STUDENT";
 
   const [courses, setCourses] = useState<Course[]>([]);
@@ -36,14 +36,12 @@ export function AvailableCoursesPage() {
     text: string;
   } | null>(null);
 
-  // Load semesters once
   useEffect(() => {
     getSemesters()
       .then((data) => setSemesters(data))
       .catch((err) => console.error("Failed to load semesters:", err));
   }, []);
 
-  // Load current student's active enrollments (courseId -> enrollmentId)
   const loadMyEnrollments = useCallback(async () => {
     if (!isStudent) {
       setEnrolledMap({});
@@ -65,7 +63,6 @@ export function AvailableCoursesPage() {
     loadMyEnrollments();
   }, [loadMyEnrollments]);
 
-  // Re-fetch courses whenever search or selectedSemester changes
   useEffect(() => {
     let isCancelled = false;
 
@@ -172,43 +169,51 @@ export function AvailableCoursesPage() {
   };
 
   const content = (
-    <div className="catalog-page">
-      <header className="catalog-header">
-        <div>
-          <h1>Available Courses</h1>
-          <p>Browse active university courses, instructors, and seat availability.</p>
+    <div className="page-container">
+      <header className="page-header">
+        <div className="page-header-copy">
+          <h1 className="page-title">Course Catalog</h1>
+          <p className="page-subtitle">
+            Browse active university courses, assigned instructors, and live
+            seat availability.
+          </p>
         </div>
-        <div className="header-actions">
-          <span className="course-count-pill">
+
+        <div className="page-header-actions">
+          <span className="badge badge-neutral badge-pill">
             {courses.length} {courses.length === 1 ? "Course" : "Courses"}
           </span>
           {isStudent ? (
-            <Link to="/my-courses" className="header-nav-link">
+            <Link to="/my-courses" className="btn btn-secondary btn-link">
               My Courses ({Object.keys(enrolledMap).length})
             </Link>
           ) : !user ? (
-            <Link to="/login" className="header-nav-link">
-              Sign In to Enroll
+            <Link to="/login" className="btn btn-primary btn-link">
+              Sign in to enroll
             </Link>
           ) : null}
         </div>
       </header>
 
       <section className="catalog-filters">
-        <input
-          type="text"
-          className="search-input"
-          placeholder="Search by course code or name (e.g. CS101, Database)..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="search-input-wrap">
+          <AppIcon name="search" size={17} className="search-input-icon" />
+          <input
+            type="text"
+            className="form-control search-input"
+            placeholder="Search by course code or title (e.g. CS101, Database)..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
 
         <select
-          className="semester-select"
+          className="form-control semester-select"
           value={selectedSemester}
           onChange={(e) => setSelectedSemester(e.target.value)}
+          aria-label="Filter by semester"
         >
-          <option value="">All Semesters</option>
+          <option value="">All semesters</option>
           {semesters.map((sem) => (
             <option key={sem.id} value={String(sem.id)}>
               {sem.name}
@@ -219,21 +224,21 @@ export function AvailableCoursesPage() {
 
       {feedback && (
         <div
-          className={
-            feedback.type === "success" ? "catalog-success" : "catalog-error"
-          }
+          className={`alert ${
+            feedback.type === "success" ? "alert-success" : "alert-error"
+          }`}
         >
           {feedback.text}
         </div>
       )}
 
-      {error && <div className="catalog-error">{error}</div>}
+      {error && <div className="alert alert-error">{error}</div>}
 
       {isLoading ? (
-        <div className="catalog-state">Loading courses...</div>
+        <LoadingSpinner message="Loading courses..." />
       ) : courses.length === 0 ? (
-        <div className="catalog-state">
-          No courses match your current search or semester filter.
+        <div className="empty-state">
+          <p>No courses match your current search or semester filter.</p>
         </div>
       ) : (
         <section className="courses-grid">
@@ -266,5 +271,32 @@ export function AvailableCoursesPage() {
     );
   }
 
-  return content;
+  return (
+    <div className="public-catalog-shell">
+      <header className="public-topbar">
+        <Link to="/login" className="public-brand">
+          <BrandCrest size={28} />
+          <span>UniPortal</span>
+        </Link>
+
+        <div className="public-topbar-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={toggleTheme}
+            aria-label={
+              darkMode ? "Switch to light mode" : "Switch to dark mode"
+            }
+            title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            <AppIcon name={darkMode ? "sun" : "moon"} size={18} />
+          </button>
+          <Link to="/login" className="btn btn-primary btn-sm btn-link">
+            Sign in
+          </Link>
+        </div>
+      </header>
+      <main className="public-catalog-main">{content}</main>
+    </div>
+  );
 }

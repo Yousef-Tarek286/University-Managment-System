@@ -1,9 +1,12 @@
-
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
 import MainLayout from "../components/layout/MainLayout";
+import Card from "../components/layout/common/Card";
+import Button from "../components/layout/common/Button";
+import LoadingSpinner from "../components/layout/common/LoadingSpinner";
 import { useAuth } from "../context/AuthContext";
+import api from "../services/api";
 import "./ProfilePage.css";
 
 type UserRole = "STUDENT" | "DOCTOR" | "ADMIN";
@@ -15,7 +18,7 @@ function normalizeRole(role?: string): UserRole {
   return "STUDENT";
 }
 
-type User = {
+type UserProfile = {
   id: number;
   fullName: string;
   email: string;
@@ -29,7 +32,7 @@ export default function ProfilePage() {
   const layoutRole = normalizeRole(authUser?.role);
   const layoutUsername = authUser?.fullName || "User";
 
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -37,33 +40,19 @@ export default function ProfilePage() {
     const fetchProfile = async () => {
       try {
         const token = localStorage.getItem("token");
-
         if (!token) {
           throw new Error("Please log in to view your profile.");
         }
 
-        const response = await fetch(
-          "http://localhost:3000/api/auth/me",
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.message || "Failed to load profile.");
-        }
-
-        setUser(data.user);
+        const res = await api.get<{ user: UserProfile }>("/auth/me");
+        setUser(res.data.user);
       } catch (err) {
-        setError(
-          err instanceof Error
+        const message = axios.isAxiosError(err)
+          ? err.response?.data?.message || "Failed to load profile."
+          : err instanceof Error
             ? err.message
-            : "Something went wrong."
-        );
+            : "Something went wrong.";
+        setError(message);
       } finally {
         setLoading(false);
       }
@@ -72,60 +61,82 @@ export default function ProfilePage() {
     fetchProfile();
   }, []);
 
-  if (loading) {
-    return <p>Loading profile...</p>;
-  }
-
-  if (error) {
-    return <p>{error}</p>;
-  }
-
-  if (!user) {
-    return <p>No profile information found.</p>;
-  }
-
   return (
     <MainLayout role={layoutRole} username={layoutUsername}>
-      <div className="profile-page">
-        <div className="profile-card">
-
-          {/* Profile Header */}
-          <div className="profile-header">
-            <div className="profile-avatar">
-              {user.fullName.charAt(0).toUpperCase()}
-            </div>
-
-            <h1>My Profile</h1>
-            <p>{user.fullName}</p>
+      <div className="page-container">
+        <header className="page-header">
+          <div className="page-header-copy">
+            <h1 className="page-title">My Profile</h1>
+            <p className="page-subtitle">
+              View your university account details, assigned role, and security
+              settings.
+            </p>
           </div>
-
-          {/* Account Information */}
-          <div className="profile-content">
-            <h2>Account Information</h2>
-
-            {[
-              ["Full Name", user.fullName],
-              ["Email", user.email],
-              ["Account ID", user.id],
-              ["Role", user.role],
-              ["Status", user.isActive ? "Active" : "Inactive"],
-            ].map(([label, value]) => (
-              <div className="profile-info" key={label}>
-                <p className="profile-info-label">{label}</p>
-                <p className="profile-info-value">{value}</p>
-              </div>
-            ))}
-
-            {/* Change Password Button */}
-            <button
-              type="button"
+          <div className="page-header-actions">
+            <Button
+              variant="primary"
               onClick={() => navigate("/change-password")}
             >
               Change Password
-            </button>
+            </Button>
           </div>
+        </header>
 
-        </div>
+        {loading ? (
+          <LoadingSpinner message="Loading profile..." />
+        ) : error ? (
+          <Card title="Profile Unavailable">
+            <div className="alert alert-error">{error}</div>
+          </Card>
+        ) : !user ? (
+          <div className="empty-state">
+            <p>No profile information found.</p>
+          </div>
+        ) : (
+          <div className="profile-layout">
+            <Card className="profile-identity-card">
+              <div className="profile-identity-banner">
+                <div className="profile-avatar">
+                  {user.fullName.charAt(0).toUpperCase()}
+                </div>
+                <div className="profile-identity-text">
+                  <h2>{user.fullName}</h2>
+                  <p>{user.email}</p>
+                  <div className="profile-badges">
+                    <span className="badge badge-code">{user.role}</span>
+                    <span
+                      className={`badge badge-pill ${
+                        user.isActive ? "badge-success" : "badge-danger"
+                      }`}
+                    >
+                      {user.isActive ? "Active Account" : "Inactive"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </Card>
+
+            <Card
+              title="Account Information"
+              subtitle="Directory fields synchronized with the university registrar."
+            >
+              <dl className="profile-details-grid">
+                {[
+                  ["Full Name", user.fullName],
+                  ["Email Address", user.email],
+                  ["Account ID", `#${user.id}`],
+                  ["Role", user.role],
+                  ["Status", user.isActive ? "Active" : "Inactive"],
+                ].map(([label, value]) => (
+                  <div className="profile-detail-item" key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          </div>
+        )}
       </div>
     </MainLayout>
   );

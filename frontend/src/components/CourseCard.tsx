@@ -1,7 +1,3 @@
-// =================================================================
-// components/CourseCard.tsx — Polished Course Card with Actions
-// =================================================================
-
 import { Link } from "react-router-dom";
 import type { Course } from "../types/course";
 import "./CourseCard.css";
@@ -43,19 +39,20 @@ export function CourseCard({
       : 0;
 
   const doctorName = course.doctor ? course.doctor.fullName : "Unassigned";
+  const canOpenCourse = !isAuthenticatedStudent || isEnrolled;
 
   return (
     <article className="course-card">
       <div className="course-card-top">
         <div className="course-badges">
-          <span className="course-code-badge">{course.courseCode}</span>
+          <span className="badge badge-code">{course.courseCode}</span>
           {course.semester && (
-            <span className="semester-badge">{course.semester.name}</span>
+            <span className="badge badge-neutral">{course.semester.name}</span>
           )}
         </div>
         <span
-          className={`status-pill ${
-            isRegistrationOpen && !isFull ? "status-open" : "status-closed"
+          className={`badge badge-pill ${
+            isRegistrationOpen && !isFull ? "badge-success" : "badge-danger"
           }`}
         >
           <span className="status-dot" />
@@ -65,15 +62,12 @@ export function CourseCard({
 
       <div className="course-card-body">
         <h2 className="course-title">
-          {isAuthenticatedStudent && !isEnrolled ? (
-            course.courseName
-          ) : (
-            <Link
-              to={`/courses/${course.id}`}
-              style={{ color: "inherit", textDecoration: "none" }}
-            >
+          {canOpenCourse ? (
+            <Link to={`/courses/${course.id}`} className="course-title-link">
               {course.courseName}
             </Link>
+          ) : (
+            course.courseName
           )}
         </h2>
         <p className="course-description">
@@ -112,11 +106,16 @@ export function CourseCard({
         <div className="course-card-actions">
           {isEnrolled ? (
             <div className="enrolled-actions">
-              <span className="enrolled-badge">Enrolled ✓</span>
+              <div className="enrolled-left">
+                <span className="badge badge-success">Enrolled</span>
+                <Link to={`/courses/${course.id}`} className="open-course-link">
+                  Open course
+                </Link>
+              </div>
               {onDrop && isRegistrationOpen && (
                 <button
                   type="button"
-                  className="drop-btn"
+                  className="btn btn-danger btn-sm"
                   disabled={isActionLoading}
                   onClick={() => onDrop(course)}
                 >
@@ -129,17 +128,17 @@ export function CourseCard({
           ) : (
             <button
               type="button"
-              className="enroll-btn"
+              className="btn btn-primary enroll-btn"
               disabled={!isRegistrationOpen || isFull || isActionLoading}
               onClick={() => onEnroll?.(course.id)}
             >
               {isActionLoading
                 ? "Enrolling..."
                 : isFull
-                ? "Course Full"
-                : !isRegistrationOpen
-                ? "Registration Closed"
-                : "Enroll Now"}
+                  ? "Course Full"
+                  : !isRegistrationOpen
+                    ? "Registration Closed"
+                    : "Enroll Now"}
             </button>
           )}
         </div>
