@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Card from "../layout/common/Card";
+import LoadingSpinner from "../layout/common/LoadingSpinner";
+import { AppIcon } from "../layout/common/AppIcon";
 import type { CourseMaterial } from "../../types/material";
 import {
   deleteMaterial,
   getCourseMaterials,
   getMaterialDownloadUrl,
 } from "../../services/materialService";
+import "./MaterialList.css";
 
 interface MaterialListProps {
   courseId: number;
@@ -19,6 +22,13 @@ function getErrorMessage(error: unknown, fallback: string): string {
     return error.response?.data?.message || fallback;
   }
   return error instanceof Error ? error.message : fallback;
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(0.1, bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function MaterialList({
@@ -67,12 +77,12 @@ function MaterialList({
     }
   };
 
-  if (loading) return <p>Loading materials...</p>;
+  if (loading) return <LoadingSpinner message="Loading materials..." />;
 
   if (error) {
     return (
       <Card title="Course Materials">
-        <p style={{ color: "#dc2626", margin: 0 }}>{error}</p>
+        <div className="alert alert-error">{error}</div>
       </Card>
     );
   }
@@ -80,53 +90,61 @@ function MaterialList({
   if (materials.length === 0) {
     return (
       <Card title="Course Materials">
-        <p>No materials uploaded yet for this course.</p>
+        <div className="empty-state">
+          <p>No materials have been uploaded for this course yet.</p>
+        </div>
       </Card>
     );
   }
 
   return (
-    <Card title="Course Materials">
-      <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-        {materials.map((item) => (
-          <div
-            key={item.id}
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              padding: "12px 16px",
-              border: "1px solid #e2e8f0",
-              borderRadius: "10px",
-            }}
-          >
-            <div>
-              <strong>{item.title}</strong>
-              <div style={{ fontSize: "13px", color: "#64748b" }}>
-                {item.fileName} • {(item.fileSize / 1024).toFixed(1)} KB
+    <Card
+      title="Course Materials"
+      subtitle={`${materials.length} ${materials.length === 1 ? "file" : "files"} available`}
+    >
+      <div className="material-list">
+        {materials.map((item) => {
+          const isPdf = item.fileName.toLowerCase().endsWith(".pdf");
+          return (
+            <div key={item.id} className="material-row">
+              <div className="material-info">
+                <div
+                  className={`material-file-icon ${isPdf ? "is-pdf" : "is-slides"}`}
+                >
+                  <AppIcon
+                    name={isPdf ? "file-pdf" : "file-slides"}
+                    size={19}
+                  />
+                </div>
+                <div className="material-text">
+                  <strong className="material-title">{item.title}</strong>
+                  <span className="material-meta">
+                    {item.fileName} · {formatSize(item.fileSize)}
+                  </span>
+                </div>
               </div>
-            </div>
 
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => handleDownload(item.id)}
-              >
-                Download
-              </button>
-              {canManage && (
+              <div className="material-actions">
                 <button
                   type="button"
-                  className="btn btn-danger"
-                  onClick={() => handleDelete(item.id)}
+                  className="btn btn-primary btn-sm"
+                  onClick={() => handleDownload(item.id)}
                 >
-                  Delete
+                  Download
                 </button>
-              )}
+                {canManage && (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={() => handleDelete(item.id)}
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </Card>
   );

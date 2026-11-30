@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import MainLayout from "../components/layout/MainLayout";
+import Card from "../components/layout/common/Card";
+import Button from "../components/layout/common/Button";
+import LoadingSpinner from "../components/layout/common/LoadingSpinner";
 import { useAuth } from "../context/AuthContext";
 import {
   getUsers,
@@ -11,13 +14,17 @@ import "./AdminUsersPage.css";
 
 type Tab = "all" | "create" | "activation";
 type UserRole = "STUDENT" | "DOCTOR";
+type LayoutRole = "STUDENT" | "DOCTOR" | "ADMIN";
+
+function normalizeRole(role?: string): LayoutRole {
+  if (role === "DOCTOR" || role === "ADMIN" || role === "STUDENT") {
+    return role;
+  }
+  return "ADMIN";
+}
 
 const getErrorMessage = (error: unknown): string => {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "response" in error
-  ) {
+  if (typeof error === "object" && error !== null && "response" in error) {
     const response = (error as {
       response?: { data?: { message?: string } };
     }).response;
@@ -32,8 +39,21 @@ const getErrorMessage = (error: unknown): string => {
     : "Something went wrong. Please try again.";
 };
 
+function getRoleBadgeClass(role: string): string {
+  switch (role) {
+    case "STUDENT":
+      return "badge-code";
+    case "DOCTOR":
+      return "badge-brass";
+    default:
+      return "badge-neutral";
+  }
+}
+
 function AdminUsersPage() {
   const { user: currentUser } = useAuth();
+  const layoutRole = normalizeRole(currentUser?.role);
+  const layoutUsername = currentUser?.fullName || "Administrator";
 
   const [activeTab, setActiveTab] = useState<Tab>("all");
   const [users, setUsers] = useState<ManagedUser[]>([]);
@@ -127,7 +147,6 @@ function AdminUsersPage() {
 
   const handleStatusChange = async (selectedUser: ManagedUser) => {
     const newStatus = !selectedUser.isActive;
-
     const action = newStatus ? "activate" : "deactivate";
 
     const confirmed = window.confirm(
@@ -151,7 +170,9 @@ function AdminUsersPage() {
       );
 
       setSuccess(
-        `${selectedUser.fullName}'s account was ${newStatus ? "activated" : "deactivated"}.`
+        `${selectedUser.fullName}'s account was ${
+          newStatus ? "activated" : "deactivated"
+        }.`
       );
     } catch (err) {
       setError(getErrorMessage(err));
@@ -161,341 +182,342 @@ function AdminUsersPage() {
   const activeCount = users.filter((item) => item.isActive).length;
   const inactiveCount = users.length - activeCount;
 
+  const switchTab = (tab: Tab) => {
+    setActiveTab(tab);
+    setError("");
+    setSuccess("");
+  };
+
   return (
-    <div className="admin-users-page">
-      <header className="users-header">
-        <div>
-          <p className="users-eyebrow">ADMINISTRATION</p>
-          <h1>User Management</h1>
-          <p className="users-subtitle">
-            Create accounts, manage users, and control account access.
-          </p>
-        </div>
-      </header>
+    <MainLayout role={layoutRole} username={layoutUsername}>
+      <div className="page-container">
+        <header className="page-header">
+          <div className="page-header-copy">
+            <h1 className="page-title">User Management</h1>
+            <p className="page-subtitle">
+              Provision student and faculty accounts, search directory records,
+              and control account activation.
+            </p>
+          </div>
+        </header>
 
-      <section className="users-stats">
-        <div className="stat-card">
-          <span className="stat-label">Total users</span>
-          <strong>{users.length}</strong>
-        </div>
-
-        <div className="stat-card">
-          <span className="stat-label">Active accounts</span>
-          <strong>{activeCount}</strong>
-        </div>
-
-        <div className="stat-card">
-          <span className="stat-label">Inactive accounts</span>
-          <strong>{inactiveCount}</strong>
-        </div>
-      </section>
-
-      <nav className="users-tabs">
-        <button
-          className={activeTab === "all" ? "active" : ""}
-          onClick={() => {
-            setActiveTab("all");
-            setError("");
-            setSuccess("");
-          }}
-        >
-          All Users
-        </button>
-
-        <button
-          className={activeTab === "create" ? "active" : ""}
-          onClick={() => {
-            setActiveTab("create");
-            setError("");
-            setSuccess("");
-          }}
-        >
-          Create Account
-        </button>
-
-        <button
-          className={activeTab === "activation" ? "active" : ""}
-          onClick={() => {
-            setActiveTab("activation");
-            setError("");
-            setSuccess("");
-          }}
-        >
-          Activation
-        </button>
-      </nav>
-
-      {error && (
-        <div className="users-message error-message">
-          {error}
-        </div>
-      )}
-
-      {success && (
-        <div className="users-message success-message">
-          {success}
-        </div>
-      )}
-
-      {activeTab === "all" && (
-        <section className="users-panel">
-          <div className="panel-heading">
-            <div>
-              <h2>All Users</h2>
-              <p>Search and view registered accounts.</p>
-            </div>
+        <section className="users-stats" aria-label="Directory summary">
+          <div className="stat-card">
+            <span className="stat-label">Total users</span>
+            <strong>{users.length}</strong>
           </div>
 
-          <div className="users-filters">
-            <input
-              type="text"
-              placeholder="Search by name or email..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-
-            <select
-              value={roleFilter}
-              onChange={(event) => setRoleFilter(event.target.value)}
-            >
-              <option value="">All roles</option>
-              <option value="STUDENT">Students</option>
-              <option value="DOCTOR">Doctors</option>
-              <option value="ADMIN">Administrators</option>
-            </select>
+          <div className="stat-card">
+            <span className="stat-label">Active accounts</span>
+            <strong className="stat-active">{activeCount}</strong>
           </div>
 
-          {loading ? (
-            <p className="users-placeholder">Loading users...</p>
-          ) : (
-            <div className="users-table-wrapper">
-              <table className="users-table">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Role</th>
-                    <th>Department</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {users.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="empty-users">
-                        No users found.
-                      </td>
-                    </tr>
-                  ) : (
-                    users.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          <strong>{item.fullName}</strong>
-                        </td>
-                        <td>{item.email}</td>
-                        <td>
-                          <span className={`role-label ${item.role.toLowerCase()}`}>
-                            {item.role}
-                          </span>
-                        </td>
-                        <td>{item.department || "—"}</td>
-                        <td>
-                          <span
-                            className={`status-label ${
-                              item.isActive ? "status-active" : "status-inactive"
-                            }`}
-                          >
-                            {item.isActive ? "Active" : "Inactive"}
-                          </span>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <div className="stat-card">
+            <span className="stat-label">Inactive accounts</span>
+            <strong className="stat-inactive">{inactiveCount}</strong>
+          </div>
         </section>
-      )}
 
-      {activeTab === "create" && (
-        <section className="users-panel create-panel">
-          <div className="panel-heading">
-            <div>
-              <h2>Create New Account</h2>
-              <p>Register a new student or doctor.</p>
-            </div>
-          </div>
+        <div>
+          <nav className="segmented-tabs" aria-label="User management views">
+            <button
+              type="button"
+              className={`segmented-tab ${activeTab === "all" ? "active" : ""}`}
+              onClick={() => switchTab("all")}
+            >
+              All Users
+            </button>
 
-          <form onSubmit={handleCreateUser} className="create-user-form">
-            <div className="form-field">
-              <label htmlFor="fullName">Full name</label>
+            <button
+              type="button"
+              className={`segmented-tab ${activeTab === "create" ? "active" : ""}`}
+              onClick={() => switchTab("create")}
+            >
+              Create Account
+            </button>
+
+            <button
+              type="button"
+              className={`segmented-tab ${activeTab === "activation" ? "active" : ""}`}
+              onClick={() => switchTab("activation")}
+            >
+              Activation
+            </button>
+          </nav>
+        </div>
+
+        {error && <div className="alert alert-error">{error}</div>}
+        {success && <div className="alert alert-success">{success}</div>}
+
+        {activeTab === "all" && (
+          <Card
+            title="Directory"
+            subtitle="Search and inspect registered student, doctor, and administrator accounts."
+          >
+            <div className="users-filters">
               <input
-                id="fullName"
-                name="fullName"
-                value={form.fullName}
-                onChange={handleFormChange}
-                placeholder="Enter full name"
-                required
+                type="text"
+                className="form-control"
+                placeholder="Search by name or email..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
               />
-            </div>
 
-            <div className="form-field">
-              <label htmlFor="email">Email address</label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                value={form.email}
-                onChange={handleFormChange}
-                placeholder="Enter email address"
-                required
-              />
-            </div>
-
-            <div className="form-field">
-              <label htmlFor="password">Initial password</label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                minLength={8}
-                value={form.password}
-                onChange={handleFormChange}
-                placeholder="At least 8 characters"
-                required
-              />
-            </div>
-
-            <div className="form-field">
-              <label htmlFor="role">Account role</label>
               <select
-                id="role"
-                name="role"
-                value={form.role}
-                onChange={handleFormChange}
+                className="form-control"
+                value={roleFilter}
+                onChange={(event) => setRoleFilter(event.target.value)}
+                aria-label="Filter by role"
               >
-                <option value="STUDENT">Student</option>
-                <option value="DOCTOR">Doctor</option>
+                <option value="">All roles</option>
+                <option value="STUDENT">Students</option>
+                <option value="DOCTOR">Doctors</option>
+                <option value="ADMIN">Administrators</option>
               </select>
             </div>
 
-            <div className="form-field">
-              <label htmlFor="department">Department</label>
-              <input
-                id="department"
-                name="department"
-                value={form.department}
-                onChange={handleFormChange}
-                placeholder="Enter department"
-              />
-            </div>
-
-            {form.role === "STUDENT" ? (
-              <div className="form-field">
-                <label htmlFor="studentNumber">Student number</label>
-                <input
-                  id="studentNumber"
-                  name="studentNumber"
-                  value={form.studentNumber}
-                  onChange={handleFormChange}
-                  placeholder="Enter student number"
-                  required
-                />
-              </div>
+            {loading ? (
+              <LoadingSpinner message="Loading users..." />
             ) : (
-              <div className="form-field">
-                <label htmlFor="employeeNumber">Employee number</label>
-                <input
-                  id="employeeNumber"
-                  name="employeeNumber"
-                  value={form.employeeNumber}
-                  onChange={handleFormChange}
-                  placeholder="Enter employee number"
-                  required
-                />
+              <div className="data-table-wrapper">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Email</th>
+                      <th>Role</th>
+                      <th>Department</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {users.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="empty-users-cell">
+                          No users match the current filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      users.map((item) => (
+                        <tr key={item.id}>
+                          <td>
+                            <strong>{item.fullName}</strong>
+                          </td>
+                          <td>{item.email}</td>
+                          <td>
+                            <span
+                              className={`badge ${getRoleBadgeClass(item.role)}`}
+                            >
+                              {item.role}
+                            </span>
+                          </td>
+                          <td>{item.department || "—"}</td>
+                          <td>
+                            <span
+                              className={`badge badge-pill ${
+                                item.isActive ? "badge-success" : "badge-danger"
+                              }`}
+                            >
+                              {item.isActive ? "Active" : "Inactive"}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
             )}
+          </Card>
+        )}
 
-            <div className="form-actions">
-              <button type="submit" disabled={saving}>
-                {saving ? "Creating account..." : "Create Account"}
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
+        {activeTab === "create" && (
+          <Card
+            title="Create New Account"
+            subtitle="Register a new student or faculty doctor account."
+            className="create-user-card"
+          >
+            <form onSubmit={handleCreateUser} className="form-grid">
+              <div className="form-field">
+                <label htmlFor="fullName">Full name</label>
+                <input
+                  id="fullName"
+                  name="fullName"
+                  className="form-control"
+                  value={form.fullName}
+                  onChange={handleFormChange}
+                  placeholder="Enter full name"
+                  required
+                />
+              </div>
 
-      {activeTab === "activation" && (
-        <section className="users-panel">
-          <div className="panel-heading">
-            <div>
-              <h2>Account Activation</h2>
-              <p>Control which accounts can access the system.</p>
-            </div>
-          </div>
+              <div className="form-field">
+                <label htmlFor="email">Email address</label>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  className="form-control"
+                  value={form.email}
+                  onChange={handleFormChange}
+                  placeholder="Enter email address"
+                  required
+                />
+              </div>
 
-          <div className="users-filters">
-            <input
-              type="text"
-              placeholder="Search by name or email..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+              <div className="form-field">
+                <label htmlFor="password">Initial password</label>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  className="form-control"
+                  minLength={8}
+                  value={form.password}
+                  onChange={handleFormChange}
+                  placeholder="At least 8 characters"
+                  required
+                />
+              </div>
 
-            <select
-              value={roleFilter}
-              onChange={(event) => setRoleFilter(event.target.value)}
-            >
-              <option value="">All roles</option>
-              <option value="STUDENT">Students</option>
-              <option value="DOCTOR">Doctors</option>
-              <option value="ADMIN">Administrators</option>
-            </select>
-          </div>
+              <div className="form-field">
+                <label htmlFor="role">Account role</label>
+                <select
+                  id="role"
+                  name="role"
+                  className="form-control"
+                  value={form.role}
+                  onChange={handleFormChange}
+                >
+                  <option value="STUDENT">Student</option>
+                  <option value="DOCTOR">Doctor</option>
+                </select>
+              </div>
 
-          {loading ? (
-            <p className="users-placeholder">Loading accounts...</p>
-          ) : (
-            <div className="activation-list">
-              {users.length === 0 ? (
-                <p className="users-placeholder">No accounts found.</p>
+              <div className="form-field">
+                <label htmlFor="department">Department</label>
+                <input
+                  id="department"
+                  name="department"
+                  className="form-control"
+                  value={form.department}
+                  onChange={handleFormChange}
+                  placeholder="Enter department"
+                />
+              </div>
+
+              {form.role === "STUDENT" ? (
+                <div className="form-field">
+                  <label htmlFor="studentNumber">Student number</label>
+                  <input
+                    id="studentNumber"
+                    name="studentNumber"
+                    className="form-control"
+                    value={form.studentNumber}
+                    onChange={handleFormChange}
+                    placeholder="Enter student number"
+                    required
+                  />
+                </div>
               ) : (
-                users.map((item) => (
+                <div className="form-field">
+                  <label htmlFor="employeeNumber">Employee number</label>
+                  <input
+                    id="employeeNumber"
+                    name="employeeNumber"
+                    className="form-control"
+                    value={form.employeeNumber}
+                    onChange={handleFormChange}
+                    placeholder="Enter employee number"
+                    required
+                  />
+                </div>
+              )}
+
+              <div className="form-actions full-width">
+                <Button type="submit" variant="primary" disabled={saving}>
+                  {saving ? "Creating account..." : "Create Account"}
+                </Button>
+              </div>
+            </form>
+          </Card>
+        )}
+
+        {activeTab === "activation" && (
+          <Card
+            title="Account Activation"
+            subtitle="Enable or suspend sign-in access for university accounts."
+          >
+            <div className="users-filters">
+              <input
+                type="text"
+                className="form-control"
+                placeholder="Search by name or email..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+
+              <select
+                className="form-control"
+                value={roleFilter}
+                onChange={(event) => setRoleFilter(event.target.value)}
+                aria-label="Filter by role"
+              >
+                <option value="">All roles</option>
+                <option value="STUDENT">Students</option>
+                <option value="DOCTOR">Doctors</option>
+                <option value="ADMIN">Administrators</option>
+              </select>
+            </div>
+
+            {loading ? (
+              <LoadingSpinner message="Loading accounts..." />
+            ) : users.length === 0 ? (
+              <div className="empty-state">
+                <p>No accounts match the current filter.</p>
+              </div>
+            ) : (
+              <div className="activation-list">
+                {users.map((item) => (
                   <div className="activation-item" key={item.id}>
                     <div className="activation-user">
-                      <strong>{item.fullName}</strong>
-                      <span>{item.email}</span>
-                      <small>
-                        {item.role} · {item.isActive ? "Active" : "Inactive"}
-                      </small>
+                      <div className="activation-user-top">
+                        <strong>{item.fullName}</strong>
+                        <span className={`badge ${getRoleBadgeClass(item.role)}`}>
+                          {item.role}
+                        </span>
+                        <span
+                          className={`badge badge-pill ${
+                            item.isActive ? "badge-success" : "badge-danger"
+                          }`}
+                        >
+                          {item.isActive ? "Active" : "Inactive"}
+                        </span>
+                      </div>
+                      <span className="activation-email">{item.email}</span>
                     </div>
 
-                    <button
-                      className={
-                        item.isActive
-                          ? "deactivate-button"
-                          : "activate-button"
-                      }
+                    <Button
+                      variant={item.isActive ? "danger" : "primary"}
+                      size="sm"
                       disabled={item.id === currentUser?.id}
-                      title={
-                        item.id === currentUser?.id
-                          ? "You cannot deactivate your own account"
-                          : undefined
-                      }
                       onClick={() => handleStatusChange(item)}
                     >
-                      {item.isActive ? "Deactivate" : "Activate"}
-                    </button>
+                      {item.id === currentUser?.id
+                        ? "Current User"
+                        : item.isActive
+                          ? "Deactivate"
+                          : "Activate"}
+                    </Button>
                   </div>
-                ))
-              )}
-            </div>
-          )}
-        </section>
-      )}
-    </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
+      </div>
+    </MainLayout>
   );
 }
 

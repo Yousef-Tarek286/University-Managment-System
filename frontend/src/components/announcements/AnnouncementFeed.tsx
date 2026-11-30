@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Card from "../layout/common/Card";
+import LoadingSpinner from "../layout/common/LoadingSpinner";
+import { AppIcon } from "../layout/common/AppIcon";
 import api from "../../services/api";
+import "./AnnouncementFeed.css";
 
 interface Announcement {
   id: number;
@@ -17,6 +20,39 @@ interface Announcement {
 interface AnnouncementFeedProps {
   courseId?: number;
   refreshKey?: number;
+}
+
+type Category = "important" | "quiz" | "general";
+
+function parseAnnouncementTitle(rawTitle: string): {
+  category: Category;
+  label: string;
+  cleanTitle: string;
+} {
+  const trimmed = rawTitle.trim();
+  const lower = trimmed.toLowerCase();
+
+  if (lower.startsWith("[important]")) {
+    return {
+      category: "important",
+      label: "Important",
+      cleanTitle: trimmed.replace(/^\[important\]\s*/i, "") || trimmed,
+    };
+  }
+  if (lower.startsWith("[quiz]")) {
+    return {
+      category: "quiz",
+      label: "Quiz / Exam",
+      cleanTitle: trimmed.replace(/^\[quiz\]\s*/i, "") || trimmed,
+    };
+  }
+  if (lower.includes("important") || lower.includes("urgent")) {
+    return { category: "important", label: "Important", cleanTitle: trimmed };
+  }
+  if (lower.includes("quiz") || lower.includes("exam")) {
+    return { category: "quiz", label: "Quiz / Exam", cleanTitle: trimmed };
+  }
+  return { category: "general", label: "Announcement", cleanTitle: trimmed };
 }
 
 function AnnouncementFeed({ courseId, refreshKey = 0 }: AnnouncementFeedProps) {
@@ -52,62 +88,70 @@ function AnnouncementFeed({ courseId, refreshKey = 0 }: AnnouncementFeedProps) {
     fetchAnnouncements();
   }, [courseId, refreshKey]);
 
-  if (loading) return <p>Loading announcements...</p>;
+  if (loading) return <LoadingSpinner message="Loading announcements..." />;
 
   if (error) {
     return (
       <Card title="Announcements">
-        <p style={{ color: "#dc2626", margin: 0 }}>{error}</p>
+        <div className="alert alert-error">{error}</div>
       </Card>
     );
   }
 
   if (announcements.length === 0) {
     return (
-      <Card title="Announcements">
-        <p>No announcements yet.</p>
-      </Card>
+      <div className="empty-state">
+        <p>No announcements have been posted yet.</p>
+      </div>
     );
   }
 
-  const getIcon = (title: string) => {
-    const lower = title.toLowerCase();
-    if (lower.includes("quiz") || lower.includes("exam")) return "quiz";
-    if (lower.includes("important") || lower.includes("urgent"))
-      return "priority_high";
-    return "campaign";
-  };
-
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-      {announcements.map((item) => (
-        <Card key={item.id} title={item.title}>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
-            <span
-              className="material-symbols-outlined"
-              style={{
-                color:
-                  getIcon(item.title) === "priority_high"
-                    ? "#dc2626"
-                    : "#2563eb",
-                fontSize: "24px",
-              }}
-            >
-              {getIcon(item.title)}
-            </span>
-            <div>
-              <p style={{ margin: "0 0 10px 0", lineHeight: 1.6 }}>
-                {item.content}
-              </p>
-              <div style={{ fontSize: "13px", color: "#64748b" }}>
-                Posted by{" "}
-                <strong>{item.createdBy?.fullName || "Instructor"}</strong> •{" "}
-                {new Date(item.createdAt).toLocaleDateString()}
+    <div className="announcement-feed">
+      {announcements.map((item) => {
+        const { category, label, cleanTitle } = parseAnnouncementTitle(
+          item.title
+        );
+        const iconName =
+          category === "important"
+            ? "alert"
+            : category === "quiz"
+              ? "quiz"
+              : "megaphone";
+
+        return (
+          <article
+            key={item.id}
+            className={`announcement-card category-${category}`}
+          >
+            <div className={`announcement-icon-box category-${category}`}>
+              <AppIcon name={iconName} size={20} />
+            </div>
+
+            <div className="announcement-body">
+              <div className="announcement-header">
+                <h3 className="announcement-title">{cleanTitle}</h3>
+                <span className={`announcement-tag category-${category}`}>
+                  {label}
+                </span>
+              </div>
+
+              <p className="announcement-content">{item.content}</p>
+
+              <div className="announcement-meta">
+                <span>
+                  Posted by{" "}
+                  <strong>{item.createdBy?.fullName || "Instructor"}</strong>
+                </span>
+                <span aria-hidden="true">•</span>
+                <time dateTime={item.createdAt}>
+                  {new Date(item.createdAt).toLocaleDateString()}
+                </time>
               </div>
             </div>
-          </div>
-        </Card>
-      ))}
+          </article>
+        );
+      })}
     </div>
   );
 }
