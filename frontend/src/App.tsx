@@ -1,6 +1,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import LoadingSpinner from "./components/layout/common/LoadingSpinner";
 import { getHomeRouteForRole } from "./utils/navigation";
 
 import { LoginPage } from "./pages/LoginPage";
@@ -17,7 +19,20 @@ import ChangePasswordPage from "./pages/ChangePasswordPage";
 
 function HomeRedirect() {
   const { user, isLoading } = useAuth();
-  if (isLoading) return <div>Loading...</div>;
+  if (isLoading) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <LoadingSpinner message="Loading workspace..." />
+      </div>
+    );
+  }
   if (!user) return <Navigate to="/login" replace />;
   return <Navigate to={getHomeRouteForRole(user.role)} replace />;
 }
@@ -30,63 +45,65 @@ function DashboardRoute() {
 
 function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          {/* Default route */}
-          <Route path="/" element={<HomeRedirect />} />
+    <ThemeProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Default route */}
+            <Route path="/" element={<HomeRedirect />} />
 
-          {/* Public routes */}
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/courses" element={<AvailableCoursesPage />} />
+            {/* Public routes */}
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/courses" element={<AvailableCoursesPage />} />
 
-          {/* Authenticated course details */}
-          <Route
-            element={
-              <ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />
-            }
-          >
-            <Route path="/courses/:id" element={<CourseDetailsPage />} />
-          </Route>
+            {/* Authenticated course details */}
+            <Route
+              element={
+                <ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />
+              }
+            >
+              <Route path="/courses/:id" element={<CourseDetailsPage />} />
+            </Route>
 
-          {/* Student and Doctor routes */}
-          <Route
-            element={<ProtectedRoute allowedRoles={["STUDENT", "DOCTOR"]} />}
-          >
-            <Route path="/dashboard" element={<DashboardRoute />} />
-          </Route>
+            {/* Student and Doctor routes */}
+            <Route
+              element={<ProtectedRoute allowedRoles={["STUDENT", "DOCTOR"]} />}
+            >
+              <Route path="/dashboard" element={<DashboardRoute />} />
+            </Route>
 
-          {/* Student-only routes */}
-          <Route element={<ProtectedRoute allowedRoles={["STUDENT"]} />}>
-            <Route path="/my-courses" element={<MyCoursesPage />} />
-          </Route>
+            {/* Student-only routes */}
+            <Route element={<ProtectedRoute allowedRoles={["STUDENT"]} />}>
+              <Route path="/my-courses" element={<MyCoursesPage />} />
+            </Route>
 
-          {/* Admin-only routes */}
-          <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
-            <Route path="/admin/courses" element={<AdminCoursesPage />} />
-            <Route path="/admin/users" element={<AdminUsersPage />} />
-          </Route>
+            {/* Admin-only routes */}
+            <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
+              <Route path="/admin/courses" element={<AdminCoursesPage />} />
+              <Route path="/admin/users" element={<AdminUsersPage />} />
+            </Route>
 
-          {/* Doctor-only routes */}
-          <Route element={<ProtectedRoute allowedRoles={["DOCTOR"]} />}>
-            <Route path="/doctor/courses" element={<DoctorCoursesPage />} />
-          </Route>
+            {/* Doctor-only routes */}
+            <Route element={<ProtectedRoute allowedRoles={["DOCTOR"]} />}>
+              <Route path="/doctor/courses" element={<DoctorCoursesPage />} />
+            </Route>
 
-          {/* Profile & Password routes - all authenticated users */}
-          <Route
-            element={
-              <ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />
-            }
-          >
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/change-password" element={<ChangePasswordPage />} />
-          </Route>
+            {/* Profile & Password routes - all authenticated users */}
+            <Route
+              element={
+                <ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />
+              }
+            >
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/change-password" element={<ChangePasswordPage />} />
+            </Route>
 
-          {/* Fallback */}
-          <Route path="*" element={<HomeRedirect />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+            {/* Fallback */}
+            <Route path="*" element={<HomeRedirect />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

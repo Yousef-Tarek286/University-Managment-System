@@ -1,8 +1,11 @@
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
 import MainLayout from "../components/layout/MainLayout";
+import Card from "../components/layout/common/Card";
+import Button from "../components/layout/common/Button";
 import { useAuth } from "../context/AuthContext";
+import api from "../services/api";
 import "./ChangePasswordPage.css";
 
 type UserRole = "STUDENT" | "DOCTOR" | "ADMIN";
@@ -34,7 +37,6 @@ export default function ChangePasswordPage() {
     setError("");
     setSuccess("");
 
-    // Check that the new password and confirmation match
     if (newPassword !== confirmPassword) {
       setError("New passwords do not match.");
       return;
@@ -49,44 +51,27 @@ export default function ChangePasswordPage() {
       setLoading(true);
 
       const token = localStorage.getItem("token");
-
       if (!token) {
         throw new Error("Please log in again.");
       }
 
-      const response = await fetch(
-        "http://localhost:3000/api/auth/change-password",
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            currentPassword,
-            newPassword,
-          }),
-        }
-      );
+      await api.put("/auth/change-password", {
+        currentPassword,
+        newPassword,
+      });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to change password.");
-      }
-
-      setSuccess("Password changed successfully!");
+      setSuccess("Password updated successfully. Redirecting to profile...");
 
       setTimeout(() => {
         navigate("/profile");
       }, 1500);
-
     } catch (err) {
-      setError(
-        err instanceof Error
+      const message = axios.isAxiosError(err)
+        ? err.response?.data?.message || "Failed to change password."
+        : err instanceof Error
           ? err.message
-          : "Something went wrong."
-      );
+          : "Something went wrong.";
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -94,62 +79,89 @@ export default function ChangePasswordPage() {
 
   return (
     <MainLayout role={layoutRole} username={layoutUsername}>
-      <div className="change-password-page">
-      <div className="change-password-card">
-        <h1>Change Password</h1>
-        <p>Enter your current password and choose a new one.</p>
-
-        <form onSubmit={handleSubmit}>
-          <div className="password-field">
-            <label>Current Password</label>
-            <input
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Enter current password"
-              required
-            />
+      <div className="page-container">
+        <header className="page-header">
+          <div className="page-header-copy">
+            <h1 className="page-title">Change Password</h1>
+            <p className="page-subtitle">
+              Update your account password. Use at least 8 characters.
+            </p>
           </div>
-
-          <div className="password-field">
-            <label>New Password</label>
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Enter new password"
-              required
-            />
+          <div className="page-header-actions">
+            <Button
+              variant="secondary"
+              onClick={() => navigate("/profile")}
+              disabled={loading}
+            >
+              Back to Profile
+            </Button>
           </div>
+        </header>
 
-          <div className="password-field">
-            <label>Confirm New Password</label>
-            <input
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirm new password"
-              required
-            />
-          </div>
-
-          {error && <p className="password-error">{error}</p>}
-          {success && <p className="password-success">{success}</p>}
-
-          <button type="submit" disabled={loading}>
-            {loading ? "Updating..." : "Update Password"}
-          </button>
-
-          <button
-            type="button"
-            className="back-button"
-            onClick={() => navigate("/profile")}
-            disabled={loading}
+        <div className="change-password-wrap">
+          <Card
+            title="Account Security"
+            subtitle="Enter your current password followed by your new credentials."
           >
-            Back to Profile
-          </button>
-        </form>
-      </div>
+            <form onSubmit={handleSubmit} className="password-form">
+              <div className="form-field">
+                <label htmlFor="currentPassword">Current Password</label>
+                <input
+                  id="currentPassword"
+                  type="password"
+                  className="form-control"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Enter current password"
+                  required
+                />
+              </div>
+
+              <div className="form-field">
+                <label htmlFor="newPassword">New Password</label>
+                <input
+                  id="newPassword"
+                  type="password"
+                  className="form-control"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 8 characters"
+                  required
+                />
+              </div>
+
+              <div className="form-field">
+                <label htmlFor="confirmPassword">Confirm New Password</label>
+                <input
+                  id="confirmPassword"
+                  type="password"
+                  className="form-control"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Repeat new password"
+                  required
+                />
+              </div>
+
+              {error && <div className="alert alert-error">{error}</div>}
+              {success && <div className="alert alert-success">{success}</div>}
+
+              <div className="password-actions">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => navigate("/profile")}
+                  disabled={loading}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" disabled={loading}>
+                  {loading ? "Updating..." : "Update Password"}
+                </Button>
+              </div>
+            </form>
+          </Card>
+        </div>
       </div>
     </MainLayout>
   );
