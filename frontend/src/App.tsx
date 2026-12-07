@@ -55,6 +55,9 @@ function App() {
 
             {/* Public routes */}
             <Route path="/login" element={<LoginPage />} />
+            <Route element={<ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />}>
+              <Route path="/calendar" element={<CalendarPage />} />
+            </Route>
             <Route path="/courses" element={<AvailableCoursesPage />} />
 
             {/* Authenticated course details */}
