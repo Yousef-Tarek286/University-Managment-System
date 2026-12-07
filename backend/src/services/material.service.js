@@ -1,8 +1,10 @@
 import path from "path";
 import prisma from "../config/prisma.js";
-import supabase from "../supabase.js";
-
-const STORAGE_BUCKET = "materials";
+import {
+  deleteBlob,
+  getBlobDownloadSasUrl,
+  uploadBlob,
+} from "../config/azureStorage.js";
 
 const sanitizeFileName = (originalName) => {
   const baseName = path.basename(originalName || "file");
@@ -87,15 +89,11 @@ const uploadMaterial = async ({
   const safeName = sanitizeFileName(file.originalname);
   const storagePath = `courses/${courseId}/${Date.now()}-${safeName}`;
 
-  const { error: uploadError } = await supabase.storage
-    .from(STORAGE_BUCKET)
-    .upload(storagePath, file.buffer, {
-      contentType: file.mimetype,
-    });
-
-  if (uploadError) {
+  try {
+    await uploadBlob(storagePath, file.buffer, file.mimetype);
+  } catch (uploadError) {
     const error = new Error(uploadError.message || "Storage upload failed");
-    error.statusCode = 500;
+    error.statusCode = uploadError.statusCode || 500;
     throw error;
   }
 
@@ -133,22 +131,22 @@ const getMaterialDownloadUrl = async (id, requester) => {
 
   await verifyCourseAccess(material.courseId, requester);
 
-  const { data, error } = await supabase.storage
-    .from(STORAGE_BUCKET)
-    .createSignedUrl(material.filePath, 60, {
-      download: material.fileName,
-    });
+  try {
+    const downloadUrl = await getBlobDownloadSasUrl(
+      material.filePath,
+      material.fileName,
+      60
+    );
 
-  if (error || !data?.signedUrl) {
-    const err = new Error("Failed to generate download link");
-    err.statusCode = 500;
+    return {
+      downloadUrl,
+      fileName: material.fileName,
+    };
+  } catch (sasError) {
+    const err = new Error(sasError.message || "Failed to generate download link");
+    err.statusCode = sasError.statusCode || 500;
     throw err;
   }
-
-  return {
-    downloadUrl: data.signedUrl,
-    fileName: material.fileName,
-  };
 };
 
 const deleteMaterial = async (id, requester) => {
@@ -176,12 +174,10 @@ const deleteMaterial = async (id, requester) => {
     throw error;
   }
 
-  const { error: removeError } = await supabase.storage
-    .from(STORAGE_BUCKET)
-    .remove([material.filePath]);
-
-  if (removeError) {
-    console.error("Supabase remove warning:", removeError);
+  try {
+    await deleteBlob(material.filePath);
+  } catch (removeError) {
+    console.error("Azure Blob delete warning:", removeError);
   }
 
   await prisma.courseMaterial.delete({ where: { id } });

@@ -23,7 +23,10 @@ const JWT_SECRET =
   process.env.JWT_SECRET || "university_super_secret_jwt_key_2026";
 
 // Middleware
-app.use(cors());
+const allowedOrigins = process.env.CLIENT_ORIGIN
+  ? process.env.CLIENT_ORIGIN.split(",").map((origin) => origin.trim())
+  : "*";
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
 
 // Home route
