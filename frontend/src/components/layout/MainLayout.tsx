@@ -37,6 +37,7 @@ const NAV_LINKS: Record<UserRole, NavItem[]> = {
   ],
   DOCTOR: [
     { label: "Dashboard", path: "/dashboard", icon: "dashboard" },
+    { label: "Calendar", path: "/calendar", icon: "catalog" },
     { label: "Assigned Courses", path: "/doctor/courses", icon: "courses" },
     { label: "Course Catalog", path: "/courses", icon: "catalog" },
     { label: "Profile", path: "/profile", icon: "profile" },
@@ -44,6 +45,7 @@ const NAV_LINKS: Record<UserRole, NavItem[]> = {
   ],
   ADMIN: [
     { label: "Manage Users", path: "/admin/users", icon: "users" },
+    { label: "Calendar", path: "/calendar", icon: "catalog" },
     { label: "Manage Courses", path: "/admin/courses", icon: "courses" },
     { label: "Course Catalog", path: "/courses", icon: "catalog" },
     { label: "Profile", path: "/profile", icon: "profile" },
@@ -133,7 +135,20 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
               aria-label="Notifications"
               title="Notifications"
             >
-              <span className="material-symbols-outlined">notifications</span>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
               {unreadCount > 0 && (
                 <span className="notif-badge">{unreadCount}</span>
               )}

@@ -38,8 +38,36 @@ function CalendarPage() {
     >
       <div className="calendar-header">
         <h1>Academic Calendar & Schedule</h1>
-        <p>Upcoming semester milestones, assignment deadlines, and quizzes.</p>
+        <p>Weekly class schedule, upcoming deadlines, and semester milestones.</p>
       </div>
+
+      <Card title="Weekly Schedule">
+        <div className="calendar-list">
+          <div className="calendar-event-card">
+            <div className="calendar-type-badge semester">Sunday</div>
+            <div className="calendar-event-info">
+              <h3>CS101 — Introduction to Computer Science</h3>
+              <p>Hall A • 10:00 AM – 11:30 AM</p>
+            </div>
+          </div>
+          <div className="calendar-event-card">
+            <div className="calendar-type-badge semester">Tuesday</div>
+            <div className="calendar-event-info">
+              <h3>CS201 — Data Structures & Algorithms</h3>
+              <p>Lab 3 • 12:00 PM – 01:30 PM</p>
+            </div>
+          </div>
+          <div className="calendar-event-card">
+            <div className="calendar-type-badge semester">Thursday</div>
+            <div className="calendar-event-info">
+              <h3>CS305 — Database Systems</h3>
+              <p>Hall B • 02:00 PM – 03:30 PM</p>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <h2 style={{ margin: "24px 0 12px 0" }}>Upcoming Deadlines & Milestones</h2>
 
       <div className="calendar-filters">
         {(["ALL", "SEMESTER", "ASSIGNMENT", "QUIZ"] as const).map((type) => (
