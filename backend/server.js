@@ -32,10 +32,17 @@ const allowedOrigins = process.env.CLIENT_ORIGIN
 app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
 
-// Home route
-app.get("/", (_req, res) => {
-  res.send("Backend server is running!");
-});
+// Home route (only when frontend bundle is not present, e.g. local dev)
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const publicDir = path.join(__dirname, "public");
+const indexHtmlPath = path.join(publicDir, "index.html");
+
+if (!fs.existsSync(indexHtmlPath)) {
+  app.get("/", (_req, res) => {
+    res.send("Backend server is running!");
+  });
+}
 
 // Login route
 app.post("/api/auth/login", async (req, res) => {
@@ -252,11 +259,6 @@ app.get("/api/announcements/feed", authenticateToken, async (req, res) => {
 app.use("/api/users", userRoutes);
 
 // Serve built frontend in production (when bundled into backend/public)
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const publicDir = path.join(__dirname, "public");
-const indexHtmlPath = path.join(publicDir, "index.html");
-
 if (fs.existsSync(indexHtmlPath)) {
   app.use(express.static(publicDir));
   app.get(/^(?!\/api).*/, (_req, res) => {
