@@ -18,6 +18,7 @@ import {
 import { getCourseStudents } from "../services/doctorService";
 import api from "../services/api";
 import AnnouncementFeed from "../components/announcements/AnnouncementFeed";
+import { CourseQuizzesTab } from "../components/quizzes/CourseQuizzesTab";
 import "./CourseDetailsPage.css";
 
 type TabKey = "materials" | "announcements" | "quizzes" | "participants";
@@ -484,18 +485,10 @@ function CourseDetailsPage() {
             )}
 
             {activeTab === "quizzes" && (
-              <Card
-                title="Quizzes & Assessments"
-                subtitle="Planned for Phase 2"
-              >
-                <div className="empty-state">
-                  <p>
-                    Interactive quizzes and graded assessments are scheduled for
-                    Phase 2. Check the Announcements tab for in-class quiz
-                    notices.
-                  </p>
-                </div>
-              </Card>
+              <CourseQuizzesTab
+                courseId={course.id}
+                canManage={canManageMaterials}
+              />
             )}
 
             {activeTab === "participants" && (
