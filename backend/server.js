@@ -269,6 +269,49 @@ if (fs.existsSync(indexHtmlPath)) {
 }
 
 app.use(errorHandler);
+// Notifications routes
+app.get("/api/notifications", async (req, res) => {
+    try {
+        const userId = Number(req.query.userId) || 1;
+        const notifications = await prisma.notification.findMany({
+            where: { userId },
+            orderBy: { createdAt: "desc" },
+        });
+        return res.status(200).json(notifications);
+    } catch (error) {
+        console.error("Get notifications error:", error);
+        return res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+});
+
+app.patch("/api/notifications/read-all", async (req, res) => {
+    try {
+        const userId = Number(req.query.userId) || 1;
+        await prisma.notification.updateMany({
+            where: { userId, isRead: false },
+            data: { isRead: true },
+        });
+        return res.status(200).json({ message: "All notifications marked as read" });
+    } catch (error) {
+        console.error("Mark all read error:", error);
+        return res.status(500).json({ error: "Failed to mark all as read" });
+    }
+});
+
+app.patch("/api/notifications/:id/read", async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const updated = await prisma.notification.update({
+            where: { id },
+            data: { isRead: true },
+        });
+        return res.status(200).json(updated);
+    } catch (error) {
+        console.error("Mark notification read error:", error);
+        return res.status(500).json({ error: "Failed to mark notification as read" });
+    }
+});
+
 // Start server
 app.listen(PORT, () => {
   console.log(`Backend running at http://localhost:${PORT}`);
