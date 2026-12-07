@@ -14,6 +14,7 @@ import AdminUsersPage from "./pages/AdminUsersPage";
 import DoctorCoursesPage from "./pages/DoctorCoursesPage";
 import StudentDashboard from "./pages/StudentDashboard";
 import DoctorDashboard from "./pages/DoctorDashboard";
+import CalendarPage from "./pages/CalendarPage";
 import ProfilePage from "./pages/ProfilePage";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
 

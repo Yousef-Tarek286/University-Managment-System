@@ -29,6 +29,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
 const NAV_LINKS: Record<UserRole, NavItem[]> = {
   STUDENT: [
     { label: "Dashboard", path: "/dashboard", icon: "dashboard" },
+    { label: "Calendar", path: "/calendar", icon: "calendar" },
     { label: "Course Catalog", path: "/courses", icon: "catalog" },
     { label: "My Courses", path: "/my-courses", icon: "courses" },
     { label: "Profile", path: "/profile", icon: "profile" },

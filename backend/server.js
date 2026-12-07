@@ -312,6 +312,59 @@ app.patch("/api/notifications/:id/read", async (req, res) => {
     }
 });
 
+// Calendar events endpoint
+app.get("/api/calendar/events", async (req, res) => {
+    try {
+        const [semesters, assignments, quizzes] = await Promise.all([
+            prisma.semester.findMany({ orderBy: { startDate: "asc" } }),
+            prisma.assignment.findMany({
+                include: { course: { select: { code: true, name: true } } },
+                orderBy: { dueDate: "asc" },
+            }),
+            prisma.quiz.findMany({
+                include: { course: { select: { code: true, name: true } } },
+                orderBy: { createdAt: "asc" },
+            }),
+        ]);
+
+        const events = [
+            ...semesters.map((s) => ({
+                id: `sem-start-${s.id}`,
+                title: `${s.name} Starts`,
+                date: s.startDate,
+                type: "SEMESTER",
+                course: "University-wide",
+            })),
+            ...semesters.map((s) => ({
+                id: `sem-end-${s.id}`,
+                title: `${s.name} Ends`,
+                date: s.endDate,
+                type: "SEMESTER",
+                course: "University-wide",
+            })),
+            ...assignments.map((a) => ({
+                id: `assign-${a.id}`,
+                title: `Assignment: ${a.title}`,
+                date: a.dueDate,
+                type: "ASSIGNMENT",
+                course: `${a.course.code} - ${a.course.name}`,
+            })),
+            ...quizzes.map((q) => ({
+                id: `quiz-${q.id}`,
+                title: `Quiz: ${q.title}`,
+                date: q.createdAt,
+                type: "QUIZ",
+                course: `${q.course.code} - ${q.course.name}`,
+            })),
+        ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+        return res.status(200).json(events);
+    } catch (error) {
+        console.error("Get calendar events error:", error);
+        return res.status(500).json({ error: "Failed to fetch calendar events" });
+    }
+});
+
 // Start server
 app.listen(PORT, () => {
   console.log(`Backend running at http://localhost:${PORT}`);

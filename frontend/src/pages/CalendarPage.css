@@ -1,0 +1,102 @@
+.calendar-header {
+  background: linear-gradient(135deg, #1e293b, #2563eb);
+  color: #ffffff;
+  padding: 24px 28px;
+  border-radius: 14px;
+  margin-bottom: 20px;
+}
+
+.calendar-header h1 {
+  margin: 0 0 6px 0;
+  font-size: 26px;
+}
+
+.calendar-header p {
+  margin: 0;
+  opacity: 0.9;
+}
+
+.calendar-filters {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.calendar-filter-btn {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle, #cbd5e1);
+  background: transparent;
+  color: var(--ink-secondary, #64748b);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.calendar-filter-btn.active {
+  background-color: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
+
+.calendar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.calendar-event-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background-color: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+}
+
+.calendar-type-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+
+.calendar-type-badge.semester {
+  background-color: rgba(37, 99, 235, 0.12);
+  color: #2563eb;
+}
+
+.calendar-type-badge.assignment {
+  background-color: rgba(245, 158, 11, 0.15);
+  color: #d97706;
+}
+
+.calendar-type-badge.quiz {
+  background-color: rgba(16, 185, 129, 0.15);
+  color: #059669;
+}
+
+.calendar-event-info {
+  flex: 1;
+}
+
+.calendar-event-info h3 {
+  margin: 0 0 4px 0;
+  font-size: 15px;
+}
+
+.calendar-event-info p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-secondary, #64748b);
+}
+
+.calendar-event-date {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-secondary, #64748b);
+}
