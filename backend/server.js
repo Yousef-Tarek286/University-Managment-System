@@ -1,5 +1,8 @@
 import express from "express";
 import cors from "cors";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 import "dotenv/config";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -247,6 +250,20 @@ app.get("/api/announcements/feed", authenticateToken, async (req, res) => {
   }
 });
 app.use("/api/users", userRoutes);
+
+// Serve built frontend in production (when bundled into backend/public)
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const publicDir = path.join(__dirname, "public");
+const indexHtmlPath = path.join(publicDir, "index.html");
+
+if (fs.existsSync(indexHtmlPath)) {
+  app.use(express.static(publicDir));
+  app.get(/^(?!\/api).*/, (_req, res) => {
+    res.sendFile(indexHtmlPath);
+  });
+}
+
 app.use(errorHandler);
 // Start server
 app.listen(PORT, () => {
