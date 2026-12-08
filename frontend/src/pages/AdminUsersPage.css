@@ -62,6 +62,33 @@
   max-width: 820px;
 }
 
+.password-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.auto-pass-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.generated-password-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.generated-password-row .form-control {
+  font-variant-numeric: tabular-nums;
+}
+
 .activation-list {
   display: flex;
   flex-direction: column;
