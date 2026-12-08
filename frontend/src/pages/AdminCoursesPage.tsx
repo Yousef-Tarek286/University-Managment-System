@@ -62,6 +62,10 @@ export function AdminCoursesPage() {
   const [daysPerWeek, setDaysPerWeek] = useState(2);
   const [timeStart, setTimeStart] = useState("10:00");
   const [timeEnd, setTimeEnd] = useState("11:30");
+  const [perDaySchedule, setPerDaySchedule] = useState(false);
+  const [daySchedules, setDaySchedules] = useState<
+    Record<string, { startTime: string; endTime: string; room: string }>
+  >({});
   const [courseRoom, setCourseRoom] = useState("");
   const [courseSection, setCourseSection] = useState("");
   const [courseSessionType, setCourseSessionType] = useState("Lecture");
@@ -151,6 +155,20 @@ export function AdminCoursesPage() {
 
     try {
       setSubmittingCourse(true);
+      const formattedDays =
+        perDaySchedule && selectedDays.length > 1
+          ? selectedDays
+              .map((d) => {
+                const s = daySchedules[d] || {
+                  startTime: timeStart,
+                  endTime: timeEnd,
+                  room: courseRoom,
+                };
+                return `${d} (${s.startTime}-${s.endTime}${s.room ? ` | ${s.room}` : ""})`;
+              })
+              .join(", ")
+          : selectedDays.join(", ");
+
       const created = await createCourse({
         courseCode,
         courseName,
@@ -160,9 +178,15 @@ export function AdminCoursesPage() {
         doctorId: doctorId ? Number(doctorId) : null,
         sessionType: courseSessionType,
         sectionNumber: courseSection || undefined,
-        daysOfWeek: selectedDays.join(", "),
-        startTime: timeStart,
-        endTime: timeEnd,
+        daysOfWeek: formattedDays,
+        startTime:
+          perDaySchedule && selectedDays.length > 1
+            ? daySchedules[selectedDays[0]]?.startTime || timeStart
+            : timeStart,
+        endTime:
+          perDaySchedule && selectedDays.length > 1
+            ? daySchedules[selectedDays[0]]?.endTime || timeEnd
+            : timeEnd,
         sessionsPerWeek: daysPerWeek,
         room: courseRoom || undefined,
         startDate: courseStartDate || undefined,
@@ -641,6 +665,78 @@ export function AdminCoursesPage() {
                           />
                         </div>
                       </div>
+
+                      {selectedDays.length > 1 && (
+                        <div className="form-field" style={{ gridColumn: "1 / -1" }}>
+                          <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={perDaySchedule}
+                              onChange={(e) => setPerDaySchedule(e.target.checked)}
+                            />
+                            Use different time &amp; room for each day
+                          </label>
+
+                          {perDaySchedule && (
+                            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "10px" }}>
+                              {selectedDays.map((day) => {
+                                const entry = daySchedules[day] || {
+                                  startTime: timeStart,
+                                  endTime: timeEnd,
+                                  room: courseRoom,
+                                };
+                                return (
+                                  <div
+                                    key={day}
+                                    style={{
+                                      display: "grid",
+                                      gridTemplateColumns: "70px 1fr 1fr 1fr",
+                                      gap: "8px",
+                                      alignItems: "center",
+                                    }}
+                                  >
+                                    <strong>{day}</strong>
+                                    <input
+                                      type="time"
+                                      className="form-control"
+                                      value={entry.startTime}
+                                      onChange={(e) =>
+                                        setDaySchedules((prev) => ({
+                                          ...prev,
+                                          [day]: { ...entry, startTime: e.target.value },
+                                        }))
+                                      }
+                                    />
+                                    <input
+                                      type="time"
+                                      className="form-control"
+                                      value={entry.endTime}
+                                      onChange={(e) =>
+                                        setDaySchedules((prev) => ({
+                                          ...prev,
+                                          [day]: { ...entry, endTime: e.target.value },
+                                        }))
+                                      }
+                                    />
+                                    <input
+                                      type="text"
+                                      className="form-control"
+                                      placeholder="Room for this day"
+                                      value={entry.room}
+                                      onChange={(e) =>
+                                        setDaySchedules((prev) => ({
+                                          ...prev,
+                                          [day]: { ...entry, room: e.target.value },
+                                        }))
+                                      }
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       <div className="form-field">
                         <label htmlFor="courseRoom">Room</label>

@@ -74,12 +74,41 @@ function CalendarPage() {
   const filtered =
     filter === "ALL" ? events : events.filter((e) => e.type === filter);
 
+  // Helper to parse per-day schedules like "Sun (10:00-11:30 | Hall A), Tue (12:00-13:30 | Lab 2)"
+  const parseCourseSlots = (course: TimetableCourse) => {
+    if (!course.daysOfWeek) return [];
+    return course.daysOfWeek.split(",").map((part) => {
+      const trimmed = part.trim();
+      const match = trimmed.match(
+        /^([A-Za-z]+)\s*\((\d{2}:\d{2})-(\d{2}:\d{2})(?:\s*\|\s*(.+?))?\)$/
+      );
+      if (match) {
+        return {
+          day: match[1],
+          startTime: match[2],
+          endTime: match[3],
+          room: match[4] || course.room || null,
+        };
+      }
+      return {
+        day: trimmed,
+        startTime: course.startTime || "09:00",
+        endTime: course.endTime || "10:30",
+        room: course.room || null,
+      };
+    });
+  };
+
   // Build unique time slots from courses, or default slots if none have times
   const dynamicSlots = Array.from(
     new Set(
-      courses
-        .filter((c) => c.startTime && c.endTime)
-        .map((c) => `${c.startTime} – ${c.endTime}`)
+      courses.flatMap((c) => {
+        const parsed = parseCourseSlots(c);
+        if (parsed.length > 0) {
+          return parsed.map((p) => `${p.startTime} – ${p.endTime}`);
+        }
+        return c.startTime && c.endTime ? [`${c.startTime} – ${c.endTime}`] : [];
+      })
     )
   ).sort();
 
@@ -90,13 +119,12 @@ function CalendarPage() {
 
   const getCoursesForCell = (dayShort: string, slot: string, slotIdx: number) => {
     return courses.filter((course, idx) => {
-      if (course.daysOfWeek && course.startTime && course.endTime) {
-        const courseDays = course.daysOfWeek
-          .split(",")
-          .map((d) => d.trim().toLowerCase());
-        const courseSlot = `${course.startTime} – ${course.endTime}`;
-        return (
-          courseDays.includes(dayShort.toLowerCase()) && courseSlot === slot
+      const parsed = parseCourseSlots(course);
+      if (parsed.length > 0) {
+        return parsed.some(
+          (p) =>
+            p.day.toLowerCase() === dayShort.toLowerCase() &&
+            `${p.startTime} – ${p.endTime}` === slot
         );
       }
       // Fallback placement if course has no days/time set yet
