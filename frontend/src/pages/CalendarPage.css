@@ -100,3 +100,67 @@
   font-weight: 600;
   color: var(--ink-secondary, #64748b);
 }
+
+/* Weekly Timetable */
+.timetable-wrapper {
+  overflow-x: auto;
+}
+
+.timetable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.timetable th,
+.timetable td {
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.timetable th {
+  background-color: rgba(37, 99, 235, 0.08);
+  font-weight: 700;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.timetable-time {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink-secondary, #64748b);
+  width: 150px;
+}
+
+.timetable-course-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background-color: rgba(37, 99, 235, 0.1);
+  border-left: 3px solid #2563eb;
+}
+
+.timetable-code {
+  font-weight: 700;
+  font-size: 12px;
+  color: #2563eb;
+}
+
+.timetable-name {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.timetable-doc {
+  font-size: 11px;
+  color: var(--ink-secondary, #64748b);
+}
+
+.timetable-empty {
+  color: var(--ink-secondary, #94a3b8);
+}

@@ -12,24 +12,57 @@ interface CalendarEvent {
   course: string;
 }
 
+interface CourseItem {
+  id: number;
+  code: string;
+  name: string;
+  doctor?: {
+    fullName?: string;
+  };
+}
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
+const TIME_SLOTS = [
+  "09:00 AM – 10:30 AM",
+  "11:00 AM – 12:30 PM",
+  "01:00 PM – 02:30 PM",
+];
+
 function CalendarPage() {
   const { user } = useAuth();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [courses, setCourses] = useState<CourseItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"ALL" | "SEMESTER" | "ASSIGNMENT" | "QUIZ">("ALL");
+  const [filter, setFilter] = useState<
+    "ALL" | "SEMESTER" | "ASSIGNMENT" | "QUIZ"
+  >("ALL");
 
   useEffect(() => {
-    fetch("http://localhost:3000/api/calendar/events")
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data)) setEvents(data);
+    Promise.all([
+      fetch("http://localhost:3000/api/calendar/events")
+        .then((res) => res.json())
+        .catch(() => []),
+      fetch("http://localhost:3000/api/courses")
+        .then((res) => res.json())
+        .catch(() => []),
+    ])
+      .then(([eventsData, coursesData]) => {
+        if (Array.isArray(eventsData)) setEvents(eventsData);
+        if (Array.isArray(coursesData)) setCourses(coursesData);
       })
-      .catch((err) => console.error("Failed to load calendar events:", err))
       .finally(() => setLoading(false));
   }, []);
 
   const filtered =
     filter === "ALL" ? events : events.filter((e) => e.type === filter);
+
+  // Map real courses into timetable slots deterministically
+  const getCourseForSlot = (dayIndex: number, slotIndex: number) => {
+    if (courses.length === 0) return null;
+    const cellIndex = dayIndex + slotIndex * DAYS.length;
+    if (cellIndex >= courses.length) return null;
+    return courses[cellIndex];
+  };
 
   return (
     <MainLayout
@@ -37,37 +70,63 @@ function CalendarPage() {
       username={user?.fullName || "User"}
     >
       <div className="calendar-header">
-        <h1>Academic Calendar & Schedule</h1>
-        <p>Weekly class schedule, upcoming deadlines, and semester milestones.</p>
+        <h1>Academic Calendar & Timetable</h1>
+        <p>Weekly class timetable, upcoming deadlines, and semester milestones.</p>
       </div>
 
-      <Card title="Weekly Schedule">
-        <div className="calendar-list">
-          <div className="calendar-event-card">
-            <div className="calendar-type-badge semester">Sunday</div>
-            <div className="calendar-event-info">
-              <h3>CS101 — Introduction to Computer Science</h3>
-              <p>Hall A • 10:00 AM – 11:30 AM</p>
-            </div>
+      <Card title="Weekly Timetable">
+        {courses.length === 0 ? (
+          <p>No courses found in the catalog yet.</p>
+        ) : (
+          <div className="timetable-wrapper">
+            <table className="timetable">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  {DAYS.map((day) => (
+                    <th key={day}>{day}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {TIME_SLOTS.map((slot, slotIdx) => (
+                  <tr key={slot}>
+                    <td className="timetable-time">{slot}</td>
+                    {DAYS.map((day, dayIdx) => {
+                      const course = getCourseForSlot(dayIdx, slotIdx);
+                      return (
+                        <td key={day} className="timetable-cell">
+                          {course ? (
+                            <div className="timetable-course-chip">
+                              <span className="timetable-code">
+                                {course.code}
+                              </span>
+                              <span className="timetable-name">
+                                {course.name}
+                              </span>
+                              {course.doctor?.fullName && (
+                                <span className="timetable-doc">
+                                  {course.doctor.fullName}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="timetable-empty">—</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div className="calendar-event-card">
-            <div className="calendar-type-badge semester">Tuesday</div>
-            <div className="calendar-event-info">
-              <h3>CS201 — Data Structures & Algorithms</h3>
-              <p>Lab 3 • 12:00 PM – 01:30 PM</p>
-            </div>
-          </div>
-          <div className="calendar-event-card">
-            <div className="calendar-type-badge semester">Thursday</div>
-            <div className="calendar-event-info">
-              <h3>CS305 — Database Systems</h3>
-              <p>Hall B • 02:00 PM – 03:30 PM</p>
-            </div>
-          </div>
-        </div>
+        )}
       </Card>
 
-      <h2 style={{ margin: "24px 0 12px 0" }}>Upcoming Deadlines & Milestones</h2>
+      <h2 style={{ margin: "24px 0 12px 0" }}>
+        Upcoming Deadlines & Milestones
+      </h2>
 
       <div className="calendar-filters">
         {(["ALL", "SEMESTER", "ASSIGNMENT", "QUIZ"] as const).map((type) => (
