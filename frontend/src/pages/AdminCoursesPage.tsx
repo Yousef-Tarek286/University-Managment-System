@@ -55,6 +55,11 @@ export function AdminCoursesPage() {
   const [semesterId, setSemesterId] = useState("");
   const [doctorId, setDoctorId] = useState("");
   const [description, setDescription] = useState("");
+  const [courseStartDate, setCourseStartDate] = useState("");
+  const [courseEndDate, setCourseEndDate] = useState("");
+  const [courseTiming, setCourseTiming] = useState("");
+  const [courseRoom, setCourseRoom] = useState("");
+  const [courseSessionType, setCourseSessionType] = useState("Lecture");
   const [submittingCourse, setSubmittingCourse] = useState(false);
 
   const [semesterName, setSemesterName] = useState("");
@@ -268,6 +273,67 @@ export function AdminCoursesPage() {
                           onChange={(e) => setCourseName(e.target.value)}
                           required
                         />
+                      </div>
+
+                      <div className="form-field">
+                        <label htmlFor="courseStartDate">Start Date</label>
+                        <input
+                          id="courseStartDate"
+                          type="date"
+                          className="form-control"
+                          value={courseStartDate}
+                          onChange={(e) => setCourseStartDate(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="form-field">
+                        <label htmlFor="courseEndDate">End Date</label>
+                        <input
+                          id="courseEndDate"
+                          type="date"
+                          className="form-control"
+                          value={courseEndDate}
+                          onChange={(e) => setCourseEndDate(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="form-field">
+                        <label htmlFor="courseTiming">Timing</label>
+                        <input
+                          id="courseTiming"
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. Sun/Tue 10:00 AM - 11:30 AM"
+                          value={courseTiming}
+                          onChange={(e) => setCourseTiming(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="form-field">
+                        <label htmlFor="courseRoom">Room</label>
+                        <input
+                          id="courseRoom"
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. Hall A / Lab 3"
+                          value={courseRoom}
+                          onChange={(e) => setCourseRoom(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="form-field">
+                        <label htmlFor="courseSessionType">Type</label>
+                        <select
+                          id="courseSessionType"
+                          className="form-control"
+                          value={courseSessionType}
+                          onChange={(e) => setCourseSessionType(e.target.value)}
+                        >
+                          <option value="Lecture">Lecture</option>
+                          <option value="Lab">Lab</option>
+                          <option value="Tutorial">Tutorial</option>
+                          <option value="Section">Section</option>
+                        </select>
                       </div>
 
                       <div className="form-field">
