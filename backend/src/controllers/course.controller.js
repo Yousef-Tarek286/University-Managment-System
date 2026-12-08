@@ -148,6 +148,23 @@ const getDoctors = async (_req, res) => {
   }
 };
 
+const getRooms = async (_req, res) => {
+  try {
+    const rooms = await courseService.getRooms();
+    return res.status(200).json({
+      success: true,
+      message: "Rooms retrieved successfully",
+      data: rooms,
+    });
+  } catch (error) {
+    console.error("Error fetching rooms:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve rooms",
+    });
+  }
+};
+
 export default {
   getCourses,
   getSemesters,
@@ -155,4 +172,5 @@ export default {
   createCourse,
   archiveCourse,
   getDoctors,
+  getRooms,
 };

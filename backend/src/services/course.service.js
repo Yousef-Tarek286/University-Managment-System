@@ -1,5 +1,45 @@
 import prisma from "../config/prisma.js";
 
+const PRESET_ROOMS = [
+  { name: "Hall A", building: "Main Building", type: "Lecture", capacity: 120 },
+  { name: "Hall B", building: "Main Building", type: "Lecture", capacity: 100 },
+  { name: "Hall C", building: "Engineering Wing", type: "Lecture", capacity: 80 },
+  { name: "Room 101", building: "Academic Block 1", type: "Tutorial", capacity: 35 },
+  { name: "Room 102", building: "Academic Block 1", type: "Tutorial", capacity: 35 },
+  { name: "Room 204", building: "Academic Block 2", type: "Tutorial", capacity: 30 },
+  { name: "Room 205", building: "Academic Block 2", type: "Tutorial", capacity: 30 },
+  { name: "Lab 1", building: "ITCS Wing", type: "Lab", capacity: 30 },
+  { name: "Lab 2", building: "ITCS Wing", type: "Lab", capacity: 30 },
+  { name: "Lab 3", building: "Engineering Wing", type: "Lab", capacity: 25 },
+];
+
+function parseScheduleSlots(daysOfWeek, fallbackStart, fallbackEnd, fallbackRoom) {
+  if (!daysOfWeek) return [];
+  return daysOfWeek
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const match = part.match(
+        /^([A-Za-z]+)\s*\((\d{2}:\d{2})-(\d{2}:\d{2})(?:\s*\|\s*(.+?))?\)$/
+      );
+      if (match) {
+        return {
+          day: match[1].toLowerCase(),
+          startTime: match[2],
+          endTime: match[3],
+          room: (match[4] || fallbackRoom || "").trim().toLowerCase(),
+        };
+      }
+      return {
+        day: part.toLowerCase(),
+        startTime: fallbackStart || "",
+        endTime: fallbackEnd || "",
+        room: (fallbackRoom || "").trim().toLowerCase(),
+      };
+    });
+}
+
 /**
  * Retrieves all ACTIVE courses, with optional search and semester filters.
  */
@@ -230,6 +270,7 @@ const createCourse = async ({
   }
 
   let parsedSemesterId = null;
+  let semesterDates = { startDate: null, endDate: null };
   if (semesterId !== undefined && semesterId !== null && semesterId !== "") {
     parsedSemesterId = Number(semesterId);
     if (!Number.isInteger(parsedSemesterId) || parsedSemesterId <= 0) {
@@ -240,13 +281,17 @@ const createCourse = async ({
 
     const semester = await prisma.semester.findUnique({
       where: { id: parsedSemesterId },
-      select: { id: true },
+      select: { id: true, startDate: true, endDate: true },
     });
     if (!semester) {
       const error = new Error("Semester not found");
       error.statusCode = 404;
       throw error;
     }
+    semesterDates = {
+      startDate: semester.startDate,
+      endDate: semester.endDate,
+    };
   }
 
   let parsedDoctorId = null;
@@ -269,13 +314,16 @@ const createCourse = async ({
     }
   }
 
-  if (room && daysOfWeek && startTime && endTime) {
-    const normalizedRoom = room.trim().toLowerCase();
-    const newDays = daysOfWeek.split(",").map((d) => d.trim().toLowerCase());
-    const activeCoursesInRoom = await prisma.course.findMany({
+  const newSlots = parseScheduleSlots(daysOfWeek, startTime, endTime, room).filter(
+    (slot) => slot.room && slot.startTime && slot.endTime
+  );
+
+  if (newSlots.length > 0) {
+    const activeCourses = await prisma.course.findMany({
       where: {
         status: "ACTIVE",
-        room: { not: null },
+        daysOfWeek: { not: null },
+        ...(parsedSemesterId ? { semesterId: parsedSemesterId } : {}),
       },
       select: {
         courseCode: true,
@@ -286,23 +334,44 @@ const createCourse = async ({
       },
     });
 
-    const conflict = activeCoursesInRoom.find((c) => {
-      if (!c.room || c.room.trim().toLowerCase() !== normalizedRoom) return false;
-      if (!c.daysOfWeek || !c.startTime || !c.endTime) return false;
-      const existingDays = c.daysOfWeek.split(",").map((d) => d.trim().toLowerCase());
-      const dayOverlap = newDays.some((d) => existingDays.includes(d));
-      if (!dayOverlap) return false;
-      return startTime < c.endTime && endTime > c.startTime;
-    });
-
-    if (conflict) {
-      const error = new Error(
-        `Room conflict: ${room.trim()} is already booked for ${conflict.courseCode} (${conflict.daysOfWeek} ${conflict.startTime}-${conflict.endTime})`
+    for (const existing of activeCourses) {
+      const existingSlots = parseScheduleSlots(
+        existing.daysOfWeek,
+        existing.startTime,
+        existing.endTime,
+        existing.room
       );
-      error.statusCode = 409;
-      throw error;
+
+      for (const nSlot of newSlots) {
+        const hit = existingSlots.find(
+          (eSlot) =>
+            eSlot.room &&
+            eSlot.room === nSlot.room &&
+            eSlot.day === nSlot.day &&
+            nSlot.startTime < eSlot.endTime &&
+            nSlot.endTime > eSlot.startTime
+        );
+        if (hit) {
+          const error = new Error(
+            `Room conflict: ${hit.room.toUpperCase()} is already booked on ${nSlot.day.toUpperCase()} (${hit.startTime}-${hit.endTime}) for ${existing.courseCode}`
+          );
+          error.statusCode = 409;
+          throw error;
+        }
+      }
     }
   }
+
+  const effectiveStartDate = semesterDates.startDate
+    ? semesterDates.startDate
+    : startDate
+      ? new Date(startDate)
+      : null;
+  const effectiveEndDate = semesterDates.endDate
+    ? semesterDates.endDate
+    : endDate
+      ? new Date(endDate)
+      : null;
 
   const created = await prisma.course.create({
     data: {
@@ -317,10 +386,10 @@ const createCourse = async ({
       daysOfWeek: daysOfWeek?.trim() || null,
       startTime: startTime?.trim() || null,
       endTime: endTime?.trim() || null,
-      sessionsPerWeek: Number(sessionsPerWeek) || 1,
+      sessionsPerWeek: Number(sessionsPerWeek) || newSlots.length || 1,
       room: room?.trim() || null,
-      startDate: startDate ? new Date(startDate) : null,
-      endDate: endDate ? new Date(endDate) : null,
+      startDate: effectiveStartDate,
+      endDate: effectiveEndDate,
     },
     include: {
       doctor: {
@@ -404,6 +473,19 @@ const getDoctors = async () => {
   });
 };
 
+const getRooms = async () => {
+  const count = await prisma.room.count();
+  if (count === 0) {
+    await prisma.room.createMany({
+      data: PRESET_ROOMS,
+      skipDuplicates: true,
+    });
+  }
+  return prisma.room.findMany({
+    orderBy: [{ type: "asc" }, { name: "asc" }],
+  });
+};
+
 export default {
   getAvailableCourses,
   getSemesters,
@@ -411,5 +493,6 @@ export default {
   createCourse,
   archiveCourse,
   getDoctors,
+  getRooms,
 };
 

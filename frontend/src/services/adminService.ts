@@ -9,6 +9,14 @@ export interface AdminSemester extends Semester {
   };
 }
 
+export interface RoomOption {
+  id: number;
+  name: string;
+  building: string | null;
+  type: string;
+  capacity: number;
+}
+
 export interface CreateCoursePayload {
   courseCode: string;
   courseName: string;
@@ -16,6 +24,13 @@ export interface CreateCoursePayload {
   capacity: number;
   semesterId?: number | null;
   doctorId?: number | null;
+  sessionType?: string;
+  sectionNumber?: string;
+  daysOfWeek?: string;
+  startTime?: string;
+  endTime?: string;
+  sessionsPerWeek?: number;
+  room?: string;
 }
 
 export interface CreateSemesterPayload {
@@ -47,6 +62,11 @@ export async function getDoctors(): Promise<CourseDoctor[]> {
   const response = await api.get<ApiResponse<CourseDoctor[]>>(
     "/courses/doctors"
   );
+  return response.data.data;
+}
+
+export async function getRooms(): Promise<RoomOption[]> {
+  const response = await api.get<ApiResponse<RoomOption[]>>("/courses/rooms");
   return response.data.data;
 }
 

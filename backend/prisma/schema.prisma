@@ -40,6 +40,15 @@ model Semester {
   courses          Course[]
 }
 
+model Room {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  building  String?
+  type      String   @default("Lecture")
+  capacity  Int      @default(40)
+  createdAt DateTime @default(now())
+}
+
 model Course {
   id            Int              @id @default(autoincrement())
   courseName    String

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import MainLayout from "../components/layout/MainLayout";
 import Card from "../components/layout/common/Card";
+import { formatTimeSlotLabel } from "../utils/schedule";
 import { useAuth } from "../context/AuthContext";
+import api from "../services/api";
 import { getMyCourses } from "../services/enrollmentService";
 import { getAvailableCourses } from "../services/courseService";
 import "./CalendarPage.css";
@@ -29,6 +31,7 @@ interface TimetableCourse {
   remainingSeats?: number;
   doctor?: {
     fullName?: string;
+    avatarUrl?: string | null;
   } | null;
 }
 
@@ -52,13 +55,12 @@ function CalendarPage() {
 
   useEffect(() => {
     const loadCourses =
-      user?.role === "STUDENT"
-        ? getMyCourses()
-        : getAvailableCourses();
+      user?.role === "STUDENT" ? getMyCourses() : getAvailableCourses();
 
     Promise.all([
-      fetch("http://localhost:3000/api/calendar/events")
-        .then((res) => res.json())
+      api
+        .get<CalendarEvent[]>("/calendar/events")
+        .then((res) => res.data)
         .catch(() => []),
       loadCourses.catch(() => []),
     ])
@@ -74,40 +76,43 @@ function CalendarPage() {
   const filtered =
     filter === "ALL" ? events : events.filter((e) => e.type === filter);
 
-  // Helper to parse per-day schedules like "Sun (10:00-11:30 | Hall A), Tue (12:00-13:30 | Lab 2)"
   const parseCourseSlots = (course: TimetableCourse) => {
     if (!course.daysOfWeek) return [];
-    return course.daysOfWeek.split(",").map((part) => {
-      const trimmed = part.trim();
-      const match = trimmed.match(
-        /^([A-Za-z]+)\s*\((\d{2}:\d{2})-(\d{2}:\d{2})(?:\s*\|\s*(.+?))?\)$/
-      );
-      if (match) {
+    return course.daysOfWeek
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((trimmed) => {
+        const match = trimmed.match(
+          /^([A-Za-z]+)\s*\((\d{2}:\d{2})-(\d{2}:\d{2})(?:\s*\|\s*(.+?))?\)$/
+        );
+        if (match) {
+          return {
+            day: match[1],
+            startTime: match[2],
+            endTime: match[3],
+            room: match[4] || course.room || null,
+          };
+        }
         return {
-          day: match[1],
-          startTime: match[2],
-          endTime: match[3],
-          room: match[4] || course.room || null,
+          day: trimmed,
+          startTime: course.startTime || "08:30",
+          endTime: course.endTime || "09:30",
+          room: course.room || null,
         };
-      }
-      return {
-        day: trimmed,
-        startTime: course.startTime || "09:00",
-        endTime: course.endTime || "10:30",
-        room: course.room || null,
-      };
-    });
+      });
   };
 
-  // Build unique time slots from courses, or default slots if none have times
   const dynamicSlots = Array.from(
     new Set(
       courses.flatMap((c) => {
         const parsed = parseCourseSlots(c);
         if (parsed.length > 0) {
-          return parsed.map((p) => `${p.startTime} – ${p.endTime}`);
+          return parsed.map((p) => `${p.startTime}–${p.endTime}`);
         }
-        return c.startTime && c.endTime ? [`${c.startTime} – ${c.endTime}`] : [];
+        return c.startTime && c.endTime
+          ? [`${c.startTime}–${c.endTime}`]
+          : [];
       })
     )
   ).sort();
@@ -115,23 +120,27 @@ function CalendarPage() {
   const timeSlots =
     dynamicSlots.length > 0
       ? dynamicSlots
-      : ["09:00 – 10:30", "11:00 – 12:30", "01:00 – 02:30"];
+      : ["08:30–09:30", "09:30–10:30", "10:30–11:30"];
 
-  const getCoursesForCell = (dayShort: string, slot: string, slotIdx: number) => {
-    return courses.filter((course, idx) => {
+  const formatRangeLabel = (slotKey: string) => {
+    const [start, end] = slotKey.split("–");
+    return `${formatTimeSlotLabel(start)} – ${formatTimeSlotLabel(end)}`;
+  };
+
+  const getCellsForSlot = (dayShort: string, slotKey: string) => {
+    const results: Array<{ course: TimetableCourse; room: string | null }> = [];
+    for (const course of courses) {
       const parsed = parseCourseSlots(course);
-      if (parsed.length > 0) {
-        return parsed.some(
-          (p) =>
-            p.day.toLowerCase() === dayShort.toLowerCase() &&
-            `${p.startTime} – ${p.endTime}` === slot
-        );
+      const matchingSlot = parsed.find(
+        (p) =>
+          p.day.toLowerCase() === dayShort.toLowerCase() &&
+          `${p.startTime}–${p.endTime}` === slotKey
+      );
+      if (matchingSlot) {
+        results.push({ course, room: matchingSlot.room });
       }
-      // Fallback placement if course has no days/time set yet
-      const fallbackDayIdx = idx % DAYS.length;
-      const fallbackSlotIdx = Math.floor(idx / DAYS.length) % timeSlots.length;
-      return DAYS[fallbackDayIdx].short === dayShort && fallbackSlotIdx === slotIdx;
-    });
+    }
+    return results;
   };
 
   return (
@@ -140,7 +149,7 @@ function CalendarPage() {
       username={user?.fullName || "User"}
     >
       <div className="calendar-header">
-        <h1>Academic Calendar & Timetable</h1>
+        <h1>Academic Calendar &amp; Timetable</h1>
         <p>Weekly class timetable, upcoming deadlines, and semester milestones.</p>
       </div>
 
@@ -165,20 +174,24 @@ function CalendarPage() {
                 </tr>
               </thead>
               <tbody>
-                {timeSlots.map((slot, slotIdx) => (
-                  <tr key={slot}>
-                    <td className="timetable-time">{slot}</td>
+                {timeSlots.map((slotKey) => (
+                  <tr key={slotKey}>
+                    <td className="timetable-time">
+                      {formatRangeLabel(slotKey)}
+                    </td>
                     {DAYS.map((day) => {
-                      const cellCourses = getCoursesForCell(
-                        day.short,
-                        slot,
-                        slotIdx
-                      );
+                      const cellItems = getCellsForSlot(day.short, slotKey);
                       return (
                         <td key={day.short} className="timetable-cell">
-                          {cellCourses.length > 0 ? (
-                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                              {cellCourses.map((course) => {
+                          {cellItems.length > 0 ? (
+                            <div
+                              style={{
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: "6px",
+                              }}
+                            >
+                              {cellItems.map(({ course, room }) => {
                                 const instructorName =
                                   course.doctor?.fullName || "TBA";
                                 const totalSeats = course.capacity ?? 30;
@@ -191,7 +204,7 @@ function CalendarPage() {
 
                                 return (
                                   <div
-                                    key={course.id}
+                                    key={`${course.id}-${day.short}-${slotKey}`}
                                     className="timetable-course-chip"
                                   >
                                     <span className="timetable-code">
@@ -200,15 +213,15 @@ function CalendarPage() {
                                         ? ` • ${course.sessionType}`
                                         : ""}
                                       {course.sectionNumber
-                                        ? ` (${course.sectionNumber})`
+                                        ? ` #${course.sectionNumber}`
                                         : ""}
                                     </span>
                                     <span className="timetable-name">
                                       {course.courseName}
                                     </span>
-                                    {course.room && (
+                                    {room && (
                                       <span className="timetable-doc">
-                                        Room: {course.room}
+                                        Room: {room}
                                       </span>
                                     )}
                                     {course.doctor?.fullName && (
@@ -223,15 +236,15 @@ function CalendarPage() {
                                         <span className="hover-type-pill">
                                           {course.sessionType || "Lecture"}
                                           {course.sectionNumber
-                                            ? ` • ${course.sectionNumber}`
+                                            ? ` #${course.sectionNumber}`
                                             : ""}
                                         </span>
                                       </div>
 
                                       <div className="hover-instructor">
-                                        {(course.doctor as any)?.avatarUrl ? (
+                                        {course.doctor?.avatarUrl ? (
                                           <img
-                                            src={(course.doctor as any).avatarUrl}
+                                            src={course.doctor.avatarUrl}
                                             alt={instructorName}
                                             className="hover-avatar"
                                             style={{ objectFit: "cover" }}
@@ -249,18 +262,14 @@ function CalendarPage() {
                                       <div className="hover-meta">
                                         <div>
                                           <strong>Time:</strong>{" "}
-                                          {course.daysOfWeek || "TBA"} •{" "}
-                                          {course.startTime && course.endTime
-                                            ? `${course.startTime} – ${course.endTime}`
-                                            : slot}
+                                          {formatRangeLabel(slotKey)}
                                         </div>
                                         <div>
-                                          <strong>Room:</strong>{" "}
-                                          {course.room || "TBA"}
+                                          <strong>Room:</strong> {room || "TBA"}
                                         </div>
                                         <div>
                                           <strong>Seats:</strong> {seatsLeft} /{" "}
-                                          {totalSeats} left
+                                          {totalSeats} available
                                         </div>
                                       </div>
                                     </div>
@@ -282,14 +291,11 @@ function CalendarPage() {
         )}
       </Card>
 
-      <h2 style={{ margin: "24px 0 12px 0" }}>
-        Upcoming Deadlines & Milestones
-      </h2>
-
-      <div className="calendar-filters">
+      <div className="calendar-filters" style={{ marginTop: "24px" }}>
         {(["ALL", "SEMESTER", "ASSIGNMENT", "QUIZ"] as const).map((type) => (
           <button
             key={type}
+            type="button"
             className={`calendar-filter-btn ${filter === type ? "active" : ""}`}
             onClick={() => setFilter(type)}
           >
@@ -301,8 +307,8 @@ function CalendarPage() {
       {loading ? (
         <p>Loading calendar events...</p>
       ) : filtered.length === 0 ? (
-        <Card title="Schedule">
-          <p>No upcoming events found.</p>
+        <Card title="No Events">
+          <p>No upcoming academic events match this filter.</p>
         </Card>
       ) : (
         <div className="calendar-list">
@@ -316,11 +322,7 @@ function CalendarPage() {
                 <p>{ev.course}</p>
               </div>
               <div className="calendar-event-date">
-                {new Date(ev.date).toLocaleDateString(undefined, {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })}
+                {new Date(ev.date).toLocaleDateString()}
               </div>
             </div>
           ))}
