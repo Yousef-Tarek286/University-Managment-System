@@ -31,6 +31,7 @@ const getAvailableCourses = async ({ search, semesterId, includeArchived } = {})
           id: true,
           fullName: true,
           email: true,
+          avatarUrl: true,
         },
       },
       semester: {
@@ -64,6 +65,15 @@ const getAvailableCourses = async ({ search, semesterId, includeArchived } = {})
       course.capacity - course._count.enrollments
     ),
     status: course.status,
+    sessionType: course.sessionType,
+    sectionNumber: course.sectionNumber,
+    daysOfWeek: course.daysOfWeek,
+    startTime: course.startTime,
+    endTime: course.endTime,
+    sessionsPerWeek: course.sessionsPerWeek,
+    room: course.room,
+    startDate: course.startDate,
+    endDate: course.endDate,
     doctor: course.doctor,
     semester: course.semester,
   }));
@@ -93,6 +103,7 @@ const getCourseById = async (courseId, requester) => {
           id: true,
           fullName: true,
           email: true,
+          avatarUrl: true,
         },
       },
       semester: {
@@ -156,6 +167,15 @@ const getCourseById = async (courseId, requester) => {
       course.capacity - course._count.enrollments
     ),
     status: course.status,
+    sessionType: course.sessionType,
+    sectionNumber: course.sectionNumber,
+    daysOfWeek: course.daysOfWeek,
+    startTime: course.startTime,
+    endTime: course.endTime,
+    sessionsPerWeek: course.sessionsPerWeek,
+    room: course.room,
+    startDate: course.startDate,
+    endDate: course.endDate,
     doctor: course.doctor,
     semester: course.semester,
   };
@@ -168,6 +188,15 @@ const createCourse = async ({
   capacity = 30,
   semesterId,
   doctorId,
+  sessionType = "Lecture",
+  sectionNumber,
+  daysOfWeek,
+  startTime,
+  endTime,
+  sessionsPerWeek = 1,
+  room,
+  startDate,
+  endDate,
 }) => {
   if (!courseName || typeof courseName !== "string" || courseName.trim() === "") {
     const error = new Error("Course name is required");
@@ -240,6 +269,41 @@ const createCourse = async ({
     }
   }
 
+  if (room && daysOfWeek && startTime && endTime) {
+    const normalizedRoom = room.trim().toLowerCase();
+    const newDays = daysOfWeek.split(",").map((d) => d.trim().toLowerCase());
+    const activeCoursesInRoom = await prisma.course.findMany({
+      where: {
+        status: "ACTIVE",
+        room: { not: null },
+      },
+      select: {
+        courseCode: true,
+        room: true,
+        daysOfWeek: true,
+        startTime: true,
+        endTime: true,
+      },
+    });
+
+    const conflict = activeCoursesInRoom.find((c) => {
+      if (!c.room || c.room.trim().toLowerCase() !== normalizedRoom) return false;
+      if (!c.daysOfWeek || !c.startTime || !c.endTime) return false;
+      const existingDays = c.daysOfWeek.split(",").map((d) => d.trim().toLowerCase());
+      const dayOverlap = newDays.some((d) => existingDays.includes(d));
+      if (!dayOverlap) return false;
+      return startTime < c.endTime && endTime > c.startTime;
+    });
+
+    if (conflict) {
+      const error = new Error(
+        `Room conflict: ${room.trim()} is already booked for ${conflict.courseCode} (${conflict.daysOfWeek} ${conflict.startTime}-${conflict.endTime})`
+      );
+      error.statusCode = 409;
+      throw error;
+    }
+  }
+
   const created = await prisma.course.create({
     data: {
       courseName: courseName.trim(),
@@ -248,6 +312,15 @@ const createCourse = async ({
       capacity: parsedCapacity,
       semesterId: parsedSemesterId,
       doctorId: parsedDoctorId,
+      sessionType: sessionType || "Lecture",
+      sectionNumber: sectionNumber?.trim() || null,
+      daysOfWeek: daysOfWeek?.trim() || null,
+      startTime: startTime?.trim() || null,
+      endTime: endTime?.trim() || null,
+      sessionsPerWeek: Number(sessionsPerWeek) || 1,
+      room: room?.trim() || null,
+      startDate: startDate ? new Date(startDate) : null,
+      endDate: endDate ? new Date(endDate) : null,
     },
     include: {
       doctor: {
@@ -255,6 +328,7 @@ const createCourse = async ({
           id: true,
           fullName: true,
           email: true,
+          avatarUrl: true,
         },
       },
       semester: {
@@ -277,6 +351,15 @@ const createCourse = async ({
     enrolledCount: 0,
     remainingSeats: created.capacity,
     status: created.status,
+    sessionType: created.sessionType,
+    sectionNumber: created.sectionNumber,
+    daysOfWeek: created.daysOfWeek,
+    startTime: created.startTime,
+    endTime: created.endTime,
+    sessionsPerWeek: created.sessionsPerWeek,
+    room: created.room,
+    startDate: created.startDate,
+    endDate: created.endDate,
     doctor: created.doctor,
     semester: created.semester,
   };

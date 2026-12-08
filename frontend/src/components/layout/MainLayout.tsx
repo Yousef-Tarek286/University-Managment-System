@@ -62,7 +62,30 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(
+    (user as any)?.avatarUrl || null
+  );
   const [notifOpen, setNotifOpen] = useState(false);
+
+  useEffect(() => {
+    const loadAvatar = () => {
+      const token = localStorage.getItem("token");
+      if (!token) return;
+      fetch("http://localhost:3000/api/auth/me", {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.user) {
+            setAvatarUrl(data.user.avatarUrl || null);
+          }
+        })
+        .catch(() => {});
+    };
+    loadAvatar();
+    window.addEventListener("user-updated", loadAvatar);
+    return () => window.removeEventListener("user-updated", loadAvatar);
+  }, [user?.id]);
   const [notifications, setNotifications] = useState<
     { id: number; title: string; message: string; isRead: boolean }[]
   >([]);
@@ -207,8 +230,16 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
             onClick={() => navigate("/profile")}
             title="View Profile"
           >
-            <span className="user-avatar">
-              {username.charAt(0).toUpperCase()}
+            <span className="user-avatar" style={{ overflow: "hidden" }}>
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={username}
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                username.charAt(0).toUpperCase()
+              )}
             </span>
             <span className="user-name">{username}</span>
           </button>

@@ -70,14 +70,30 @@ export function CourseCard({
             course.courseName
           )}
         </h2>
+        {((course as any).sectionNumber || (course as any).sessionType) && (
+          <div style={{ fontSize: "12px", fontWeight: 600, color: "#2563eb", marginBottom: "6px" }}>
+            {(course as any).sessionType || "Lecture"}
+            {(course as any).sectionNumber ? ` • Section ${(course as any).sectionNumber}` : ""}
+          </div>
+        )}
         <p className="course-description">
           {course.description || "No course description provided."}
         </p>
       </div>
 
       <div className="course-instructor">
-        <div className="instructor-avatar" aria-hidden="true">
-          {course.doctor ? getInitials(doctorName) : "?"}
+        <div className="instructor-avatar" aria-hidden="true" style={{ overflow: "hidden" }}>
+          {(course.doctor as any)?.avatarUrl ? (
+            <img
+              src={(course.doctor as any).avatarUrl}
+              alt={doctorName}
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+          ) : course.doctor ? (
+            getInitials(doctorName)
+          ) : (
+            "?"
+          )}
         </div>
         <div className="instructor-info">
           <span className="instructor-label">Instructor</span>

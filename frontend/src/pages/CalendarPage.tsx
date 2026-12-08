@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import MainLayout from "../components/layout/MainLayout";
 import Card from "../components/layout/common/Card";
 import { useAuth } from "../context/AuthContext";
+import { getMyCourses } from "../services/enrollmentService";
+import { getAvailableCourses } from "../services/courseService";
 import "./CalendarPage.css";
 
 interface CalendarEvent {
@@ -12,56 +14,58 @@ interface CalendarEvent {
   course: string;
 }
 
-interface CourseItem {
+interface TimetableCourse {
   id: number;
-  code: string;
-  name: string;
+  courseCode: string;
+  courseName: string;
+  sessionType?: string;
+  sectionNumber?: string | null;
+  daysOfWeek?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  room?: string | null;
+  capacity?: number;
+  enrolledCount?: number;
+  remainingSeats?: number;
   doctor?: {
     fullName?: string;
-  };
+  } | null;
 }
 
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
-const TIME_SLOTS = [
-  "09:00 AM – 10:30 AM",
-  "11:00 AM – 12:30 PM",
-  "01:00 PM – 02:30 PM",
+const DAYS = [
+  { short: "Sat", label: "Saturday" },
+  { short: "Sun", label: "Sunday" },
+  { short: "Mon", label: "Monday" },
+  { short: "Tue", label: "Tuesday" },
+  { short: "Wed", label: "Wednesday" },
+  { short: "Thu", label: "Thursday" },
 ];
 
 function CalendarPage() {
   const { user } = useAuth();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [courses, setCourses] = useState<CourseItem[]>([]);
+  const [courses, setCourses] = useState<TimetableCourse[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<
     "ALL" | "SEMESTER" | "ASSIGNMENT" | "QUIZ"
   >("ALL");
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    const headers: Record<string, string> = token
-      ? { Authorization: `Bearer ${token}` }
-      : {};
-    const coursesUrl =
-      user?.role === "STUDENT" && token
-        ? "http://localhost:3000/api/enrollments/my-courses"
-        : "http://localhost:3000/api/courses";
+    const loadCourses =
+      user?.role === "STUDENT"
+        ? getMyCourses()
+        : getAvailableCourses();
 
     Promise.all([
       fetch("http://localhost:3000/api/calendar/events")
         .then((res) => res.json())
         .catch(() => []),
-      fetch(coursesUrl, { headers })
-        .then((res) => res.json())
-        .catch(() => []),
+      loadCourses.catch(() => []),
     ])
       .then(([eventsData, coursesData]) => {
         if (Array.isArray(eventsData)) setEvents(eventsData);
         if (Array.isArray(coursesData)) {
-          const normalized = coursesData.map((item: any) =>
-            item.course ? item.course : item
-          );
-          setCourses(normalized);
+          setCourses(coursesData as TimetableCourse[]);
         }
       })
       .finally(() => setLoading(false));
@@ -70,12 +74,36 @@ function CalendarPage() {
   const filtered =
     filter === "ALL" ? events : events.filter((e) => e.type === filter);
 
-  // Map real courses into timetable slots deterministically
-  const getCourseForSlot = (dayIndex: number, slotIndex: number) => {
-    if (courses.length === 0) return null;
-    const cellIndex = dayIndex + slotIndex * DAYS.length;
-    if (cellIndex >= courses.length) return null;
-    return courses[cellIndex];
+  // Build unique time slots from courses, or default slots if none have times
+  const dynamicSlots = Array.from(
+    new Set(
+      courses
+        .filter((c) => c.startTime && c.endTime)
+        .map((c) => `${c.startTime} – ${c.endTime}`)
+    )
+  ).sort();
+
+  const timeSlots =
+    dynamicSlots.length > 0
+      ? dynamicSlots
+      : ["09:00 – 10:30", "11:00 – 12:30", "01:00 – 02:30"];
+
+  const getCoursesForCell = (dayShort: string, slot: string, slotIdx: number) => {
+    return courses.filter((course, idx) => {
+      if (course.daysOfWeek && course.startTime && course.endTime) {
+        const courseDays = course.daysOfWeek
+          .split(",")
+          .map((d) => d.trim().toLowerCase());
+        const courseSlot = `${course.startTime} – ${course.endTime}`;
+        return (
+          courseDays.includes(dayShort.toLowerCase()) && courseSlot === slot
+        );
+      }
+      // Fallback placement if course has no days/time set yet
+      const fallbackDayIdx = idx % DAYS.length;
+      const fallbackSlotIdx = Math.floor(idx / DAYS.length) % timeSlots.length;
+      return DAYS[fallbackDayIdx].short === dayShort && fallbackSlotIdx === slotIdx;
+    });
   };
 
   return (
@@ -89,8 +117,14 @@ function CalendarPage() {
       </div>
 
       <Card title="Weekly Timetable">
-        {courses.length === 0 ? (
-          <p>No courses found in the catalog yet.</p>
+        {loading ? (
+          <p>Loading timetable...</p>
+        ) : courses.length === 0 ? (
+          <p>
+            {user?.role === "STUDENT"
+              ? "You are not enrolled in any courses yet. Enroll in a course from the Course Catalog to see it here."
+              : "No courses found in the catalog yet."}
+          </p>
         ) : (
           <div className="timetable-wrapper">
             <table className="timetable">
@@ -98,31 +132,113 @@ function CalendarPage() {
                 <tr>
                   <th>Time</th>
                   {DAYS.map((day) => (
-                    <th key={day}>{day}</th>
+                    <th key={day.short}>{day.label}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {TIME_SLOTS.map((slot, slotIdx) => (
+                {timeSlots.map((slot, slotIdx) => (
                   <tr key={slot}>
                     <td className="timetable-time">{slot}</td>
-                    {DAYS.map((day, dayIdx) => {
-                      const course = getCourseForSlot(dayIdx, slotIdx);
+                    {DAYS.map((day) => {
+                      const cellCourses = getCoursesForCell(
+                        day.short,
+                        slot,
+                        slotIdx
+                      );
                       return (
-                        <td key={day} className="timetable-cell">
-                          {course ? (
-                            <div className="timetable-course-chip">
-                              <span className="timetable-code">
-                                {course.code}
-                              </span>
-                              <span className="timetable-name">
-                                {course.name}
-                              </span>
-                              {course.doctor?.fullName && (
-                                <span className="timetable-doc">
-                                  {course.doctor.fullName}
-                                </span>
-                              )}
+                        <td key={day.short} className="timetable-cell">
+                          {cellCourses.length > 0 ? (
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                              {cellCourses.map((course) => {
+                                const instructorName =
+                                  course.doctor?.fullName || "TBA";
+                                const totalSeats = course.capacity ?? 30;
+                                const seatsLeft =
+                                  course.remainingSeats ??
+                                  Math.max(
+                                    0,
+                                    totalSeats - (course.enrolledCount ?? 0)
+                                  );
+
+                                return (
+                                  <div
+                                    key={course.id}
+                                    className="timetable-course-chip"
+                                  >
+                                    <span className="timetable-code">
+                                      {course.courseCode}
+                                      {course.sessionType
+                                        ? ` • ${course.sessionType}`
+                                        : ""}
+                                      {course.sectionNumber
+                                        ? ` (${course.sectionNumber})`
+                                        : ""}
+                                    </span>
+                                    <span className="timetable-name">
+                                      {course.courseName}
+                                    </span>
+                                    {course.room && (
+                                      <span className="timetable-doc">
+                                        Room: {course.room}
+                                      </span>
+                                    )}
+                                    {course.doctor?.fullName && (
+                                      <span className="timetable-doc">
+                                        {course.doctor.fullName}
+                                      </span>
+                                    )}
+
+                                    <div className="timetable-hover-card">
+                                      <div className="hover-card-header">
+                                        <strong>{course.courseName}</strong>
+                                        <span className="hover-type-pill">
+                                          {course.sessionType || "Lecture"}
+                                          {course.sectionNumber
+                                            ? ` • ${course.sectionNumber}`
+                                            : ""}
+                                        </span>
+                                      </div>
+
+                                      <div className="hover-instructor">
+                                        {(course.doctor as any)?.avatarUrl ? (
+                                          <img
+                                            src={(course.doctor as any).avatarUrl}
+                                            alt={instructorName}
+                                            className="hover-avatar"
+                                            style={{ objectFit: "cover" }}
+                                          />
+                                        ) : (
+                                          <span className="hover-avatar">
+                                            {instructorName
+                                              .charAt(0)
+                                              .toUpperCase()}
+                                          </span>
+                                        )}
+                                        <span>{instructorName}</span>
+                                      </div>
+
+                                      <div className="hover-meta">
+                                        <div>
+                                          <strong>Time:</strong>{" "}
+                                          {course.daysOfWeek || "TBA"} •{" "}
+                                          {course.startTime && course.endTime
+                                            ? `${course.startTime} – ${course.endTime}`
+                                            : slot}
+                                        </div>
+                                        <div>
+                                          <strong>Room:</strong>{" "}
+                                          {course.room || "TBA"}
+                                        </div>
+                                        <div>
+                                          <strong>Seats:</strong> {seatsLeft} /{" "}
+                                          {totalSeats} left
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
                             </div>
                           ) : (
                             <span className="timetable-empty">—</span>
@@ -155,7 +271,7 @@ function CalendarPage() {
       </div>
 
       {loading ? (
-        <p>Load ing calendar events...</p>
+        <p>Loading calendar events...</p>
       ) : filtered.length === 0 ? (
         <Card title="Schedule">
           <p>No upcoming events found.</p>

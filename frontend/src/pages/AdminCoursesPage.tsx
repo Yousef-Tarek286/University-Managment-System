@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import axios from "axios";
 import MainLayout from "../components/layout/MainLayout";
 import Card from "../components/layout/common/Card";
+import Modal from "../components/layout/common/Modal";
 import Button from "../components/layout/common/Button";
 import LoadingSpinner from "../components/layout/common/LoadingSpinner";
 import { useAuth } from "../context/AuthContext";
@@ -57,12 +58,57 @@ export function AdminCoursesPage() {
   const [description, setDescription] = useState("");
   const [courseStartDate, setCourseStartDate] = useState("");
   const [courseEndDate, setCourseEndDate] = useState("");
-  const [courseTiming, setCourseTiming] = useState("");
+  const [selectedDays, setSelectedDays] = useState<string[]>(["Sun", "Tue"]);
+  const [daysPerWeek, setDaysPerWeek] = useState(2);
+  const [timeStart, setTimeStart] = useState("10:00");
+  const [timeEnd, setTimeEnd] = useState("11:30");
   const [courseRoom, setCourseRoom] = useState("");
   const [courseSection, setCourseSection] = useState("");
   const [courseSessionType, setCourseSessionType] = useState("Lecture");
-  const [extraSessionType, setExtraSessionType] = useState<"None" | "Lab" | "Tutorial">("None");
+  const [extraSessionType, setExtraSessionType] = useState<
+    "None" | "Lab" | "Tutorial" | "Both"
+  >("None");
+
+  // Lab sub-section state
+  const [labSection, setLabSection] = useState("01A");
+  const [labDaysPerWeek, setLabDaysPerWeek] = useState(1);
+  const [labDays, setLabDays] = useState<string[]>(["Mon"]);
+  const [labTimeStart, setLabTimeStart] = useState("12:00");
+  const [labTimeEnd, setLabTimeEnd] = useState("13:30");
+  const [labRoom, setLabRoom] = useState("");
+  const [labCapacity, setLabCapacity] = useState("25");
+
+  // Tutorial sub-section state
+  const [tutSection, setTutSection] = useState("01B");
+  const [tutDaysPerWeek, setTutDaysPerWeek] = useState(1);
+  const [tutDays, setTutDays] = useState<string[]>(["Wed"]);
+  const [tutTimeStart, setTutTimeStart] = useState("14:00");
+  const [tutTimeEnd, setTutTimeEnd] = useState("15:30");
+  const [tutRoom, setTutRoom] = useState("");
+  const [tutCapacity, setTutCapacity] = useState("25");
+
   const [submittingCourse, setSubmittingCourse] = useState(false);
+
+  // Add Section Modal state
+  const [sectionModalCourse, setSectionModalCourse] = useState<Course | null>(null);
+  const [secNumber, setSecNumber] = useState("02");
+  const [secDays, setSecDays] = useState<string[]>(["Sun", "Tue"]);
+  const [secStart, setSecStart] = useState("10:00");
+  const [secEnd, setSecEnd] = useState("11:30");
+  const [secRoom, setSecRoom] = useState("");
+  const [secCapacity, setSecCapacity] = useState("30");
+  const [secExtra, setSecExtra] = useState<"None" | "Lab" | "Tutorial" | "Both">("None");
+  const [secLabNumber, setSecLabNumber] = useState("02A");
+  const [secLabDays, setSecLabDays] = useState<string[]>(["Mon"]);
+  const [secLabStart, setSecLabStart] = useState("12:00");
+  const [secLabEnd, setSecLabEnd] = useState("13:30");
+  const [secLabRoom, setSecLabRoom] = useState("");
+  const [secTutNumber, setSecTutNumber] = useState("02B");
+  const [secTutDays, setSecTutDays] = useState<string[]>(["Wed"]);
+  const [secTutStart, setSecTutStart] = useState("14:00");
+  const [secTutEnd, setSecTutEnd] = useState("15:30");
+  const [secTutRoom, setSecTutRoom] = useState("");
+  const [submittingSection, setSubmittingSection] = useState(false);
 
   const [semesterName, setSemesterName] = useState("");
   const [startDate, setStartDate] = useState("");
@@ -112,9 +158,68 @@ export function AdminCoursesPage() {
         description: description || undefined,
         semesterId: semesterId ? Number(semesterId) : null,
         doctorId: doctorId ? Number(doctorId) : null,
-      });
+        sessionType: courseSessionType,
+        sectionNumber: courseSection || undefined,
+        daysOfWeek: selectedDays.join(", "),
+        startTime: timeStart,
+        endTime: timeEnd,
+        sessionsPerWeek: daysPerWeek,
+        room: courseRoom || undefined,
+        startDate: courseStartDate || undefined,
+        endDate: courseEndDate || undefined,
+      } as any);
 
-      setCourses((prev) => [created, ...prev]);
+      const createdList: Course[] = [created];
+
+      if (
+        courseSessionType === "Lecture" &&
+        (extraSessionType === "Lab" || extraSessionType === "Both")
+      ) {
+        const createdLab = await createCourse({
+          courseCode: `${courseCode.trim()}-LAB`,
+          courseName: `${courseName} (Lab)`,
+          capacity: Number(labCapacity) || Number(capacity),
+          description: description || undefined,
+          semesterId: semesterId ? Number(semesterId) : null,
+          doctorId: doctorId ? Number(doctorId) : null,
+          sessionType: "Lab",
+          sectionNumber: labSection || "01A",
+          daysOfWeek: labDays.join(", "),
+          startTime: labTimeStart,
+          endTime: labTimeEnd,
+          sessionsPerWeek: labDaysPerWeek,
+          room: labRoom || undefined,
+          startDate: courseStartDate || undefined,
+          endDate: courseEndDate || undefined,
+        } as any);
+        createdList.push(createdLab);
+      }
+
+      if (
+        courseSessionType === "Lecture" &&
+        (extraSessionType === "Tutorial" || extraSessionType === "Both")
+      ) {
+        const createdTut = await createCourse({
+          courseCode: `${courseCode.trim()}-TUT`,
+          courseName: `${courseName} (Tutorial)`,
+          capacity: Number(tutCapacity) || Number(capacity),
+          description: description || undefined,
+          semesterId: semesterId ? Number(semesterId) : null,
+          doctorId: doctorId ? Number(doctorId) : null,
+          sessionType: "Tutorial",
+          sectionNumber: tutSection || "01B",
+          daysOfWeek: tutDays.join(", "),
+          startTime: tutTimeStart,
+          endTime: tutTimeEnd,
+          sessionsPerWeek: tutDaysPerWeek,
+          room: tutRoom || undefined,
+          startDate: courseStartDate || undefined,
+          endDate: courseEndDate || undefined,
+        } as any);
+        createdList.push(createdTut);
+      }
+
+      setCourses((prev) => [...createdList, ...prev]);
       setCourseCode("");
       setCourseName("");
       setCapacity("30");
@@ -132,6 +237,113 @@ export function AdminCoursesPage() {
       });
     } finally {
       setSubmittingCourse(false);
+    }
+  };
+
+  const openSectionModal = (course: Course) => {
+    const c = course as any;
+    setSectionModalCourse(course);
+    setSecNumber("02");
+    setSecDays(
+      c.daysOfWeek
+        ? c.daysOfWeek.split(",").map((d: string) => d.trim()).filter(Boolean)
+        : ["Sun", "Tue"]
+    );
+    setSecStart(c.startTime || "10:00");
+    setSecEnd(c.endTime || "11:30");
+    setSecRoom(c.room || "");
+    setSecCapacity(String(course.capacity || 30));
+    setSecExtra("None");
+    setSecLabNumber("02A");
+    setSecLabRoom("");
+    setSecTutNumber("02B");
+    setSecTutRoom("");
+  };
+
+  const handleAddSectionSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!sectionModalCourse) return;
+    setBanner(null);
+
+    const base = sectionModalCourse as any;
+    try {
+      setSubmittingSection(true);
+      const createdSections: Course[] = [];
+
+      const lec = await createCourse({
+        courseCode: `${sectionModalCourse.courseCode}-SEC${secNumber}`,
+        courseName: sectionModalCourse.courseName,
+        capacity: Number(secCapacity) || sectionModalCourse.capacity,
+        description: sectionModalCourse.description || undefined,
+        semesterId: sectionModalCourse.semester?.id ?? null,
+        doctorId: sectionModalCourse.doctor?.id ?? null,
+        sessionType: "Lecture",
+        sectionNumber: secNumber,
+        daysOfWeek: secDays.join(", "),
+        startTime: secStart,
+        endTime: secEnd,
+        sessionsPerWeek: secDays.length || 1,
+        room: secRoom || undefined,
+        startDate: base.startDate || undefined,
+        endDate: base.endDate || undefined,
+      } as any);
+      createdSections.push(lec);
+
+      if (secExtra === "Lab" || secExtra === "Both") {
+        const lab = await createCourse({
+          courseCode: `${sectionModalCourse.courseCode}-LAB-${secLabNumber}`,
+          courseName: `${sectionModalCourse.courseName} (Lab)`,
+          capacity: Number(secCapacity) || sectionModalCourse.capacity,
+          description: sectionModalCourse.description || undefined,
+          semesterId: sectionModalCourse.semester?.id ?? null,
+          doctorId: sectionModalCourse.doctor?.id ?? null,
+          sessionType: "Lab",
+          sectionNumber: secLabNumber,
+          daysOfWeek: secLabDays.join(", "),
+          startTime: secLabStart,
+          endTime: secLabEnd,
+          sessionsPerWeek: secLabDays.length || 1,
+          room: secLabRoom || undefined,
+          startDate: base.startDate || undefined,
+          endDate: base.endDate || undefined,
+        } as any);
+        createdSections.push(lab);
+      }
+
+      if (secExtra === "Tutorial" || secExtra === "Both") {
+        const tut = await createCourse({
+          courseCode: `${sectionModalCourse.courseCode}-TUT-${secTutNumber}`,
+          courseName: `${sectionModalCourse.courseName} (Tutorial)`,
+          capacity: Number(secCapacity) || sectionModalCourse.capacity,
+          description: sectionModalCourse.description || undefined,
+          semesterId: sectionModalCourse.semester?.id ?? null,
+          doctorId: sectionModalCourse.doctor?.id ?? null,
+          sessionType: "Tutorial",
+          sectionNumber: secTutNumber,
+          daysOfWeek: secTutDays.join(", "),
+          startTime: secTutStart,
+          endTime: secTutEnd,
+          sessionsPerWeek: secTutDays.length || 1,
+          room: secTutRoom || undefined,
+          startDate: base.startDate || undefined,
+          endDate: base.endDate || undefined,
+        } as any);
+        createdSections.push(tut);
+      }
+
+      setCourses((prev) => [...createdSections, ...prev]);
+      setSectionModalCourse(null);
+      setBanner({
+        type: "success",
+        text: `Added section ${secNumber} for ${sectionModalCourse.courseCode}.`,
+      });
+    } catch (err) {
+      setBanner({
+        type: "error",
+        text: getErrorMessage(err, "Failed to add section."),
+      });
+    } finally {
+      setSubmittingSection(false);
     }
   };
 
@@ -300,42 +512,6 @@ export function AdminCoursesPage() {
                       </div>
 
                       <div className="form-field">
-                        <label htmlFor="courseTiming">Timing</label>
-                        <input
-                          id="courseTiming"
-                          type="text"
-                          className="form-control"
-                          placeholder="e.g. Sun/Tue 10:00 AM - 11:30 AM"
-                          value={courseTiming}
-                          onChange={(e) => setCourseTiming(e.target.value)}
-                        />
-                      </div>
-
-                      <div className="form-field">
-                        <label htmlFor="courseRoom">Room</label>
-                        <input
-                          id="courseRoom"
-                          type="text"
-                          className="form-control"
-                          placeholder="e.g. Hall A / Lab 3"
-                          value={courseRoom}
-                          onChange={(e) => setCourseRoom(e.target.value)}
-                        />
-                      </div>
-
-                      <div className="form-field">
-                        <label htmlFor="courseSection">Section</label>
-                        <input
-                          id="courseSection"
-                          type="text"
-                          className="form-control"
-                          placeholder="e.g. Section 1"
-                          value={courseSection}
-                          onChange={(e) => setCourseSection(e.target.value)}
-                        />
-                      </div>
-
-                      <div className="form-field">
                         <label htmlFor="courseSessionType">Type</label>
                         <select
                           id="courseSessionType"
@@ -360,16 +536,371 @@ export function AdminCoursesPage() {
                             value={extraSessionType}
                             onChange={(e) =>
                               setExtraSessionType(
-                                e.target.value as "None" | "Lab" | "Tutorial"
+                                e.target.value as
+                                  | "None"
+                                  | "Lab"
+                                  | "Tutorial"
+                                  | "Both"
                               )
                             }
                           >
                             <option value="None">None</option>
                             <option value="Lab">Also add Lab</option>
                             <option value="Tutorial">Also add Tutorial</option>
+                            <option value="Both">Also add Both (Lab &amp; Tutorial)</option>
                           </select>
                         </div>
                       )}
+
+                      <div className="form-field">
+                        <label htmlFor="courseSection">Section Number</label>
+                        <input
+                          id="courseSection"
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. Section 1"
+                          value={courseSection}
+                          onChange={(e) => setCourseSection(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="form-field">
+                        <label htmlFor="daysPerWeek">Days Per Week</label>
+                        <select
+                          id="daysPerWeek"
+                          className="form-control"
+                          value={daysPerWeek}
+                          onChange={(e) => {
+                            const count = Number(e.target.value);
+                            setDaysPerWeek(count);
+                            setSelectedDays((prev) => prev.slice(0, count));
+                          }}
+                        >
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <option key={n} value={n}>
+                              {n} {n === 1 ? "day" : "days"} / week
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="form-field">
+                        <label>Course Days (pick up to {daysPerWeek})</label>
+                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                          {["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"].map((day) => {
+                            const active = selectedDays.includes(day);
+                            return (
+                              <button
+                                key={day}
+                                type="button"
+                                onClick={() => {
+                                  const next = active
+                                    ? selectedDays.filter((d) => d !== day)
+                                    : selectedDays.length < daysPerWeek
+                                      ? [...selectedDays, day]
+                                      : [...selectedDays.slice(1), day];
+                                  setSelectedDays(next);
+                                }}
+                                style={{
+                                  padding: "6px 12px",
+                                  borderRadius: "8px",
+                                  border: "1px solid #cbd5e1",
+                                  cursor: "pointer",
+                                  fontWeight: 600,
+                                  fontSize: "13px",
+                                  backgroundColor: active ? "#2563eb" : "transparent",
+                                  color: active ? "#ffffff" : "inherit",
+                                }}
+                              >
+                                {day}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="form-field">
+                        <label>Time (Start – End)</label>
+                        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                          <input
+                            type="time"
+                            className="form-control"
+                            value={timeStart}
+                            onChange={(e) => {
+                              setTimeStart(e.target.value);
+                            }}
+                          />
+                          <span>–</span>
+                          <input
+                            type="time"
+                            className="form-control"
+                            value={timeEnd}
+                            onChange={(e) => {
+                              setTimeEnd(e.target.value);
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="form-field">
+                        <label htmlFor="courseRoom">Room</label>
+                        <input
+                          id="courseRoom"
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. Hall A / Lab 3"
+                          value={courseRoom}
+                          onChange={(e) => setCourseRoom(e.target.value)}
+                        />
+                      </div>
+
+                      {courseSessionType === "Lecture" &&
+                        (extraSessionType === "Lab" ||
+                          extraSessionType === "Both") && (
+                          <div
+                            className="form-field"
+                            style={{
+                              gridColumn: "1 / -1",
+                              padding: "14px",
+                              borderRadius: "10px",
+                              border: "1px solid var(--border-subtle, #cbd5e1)",
+                              background: "rgba(37, 99, 235, 0.04)",
+                            }}
+                          >
+                            <strong style={{ display: "block", marginBottom: "10px" }}>
+                              Lab Section Details
+                            </strong>
+                            <div className="form-grid">
+                              <div className="form-field">
+                                <label htmlFor="labSection">Lab Section Number</label>
+                                <input
+                                  id="labSection"
+                                  type="text"
+                                  className="form-control"
+                                  value={labSection}
+                                  onChange={(e) => setLabSection(e.target.value)}
+                                />
+                              </div>
+                              <div className="form-field">
+                                <label htmlFor="labRoom">Lab Room</label>
+                                <input
+                                  id="labRoom"
+                                  type="text"
+                                  className="form-control"
+                                  placeholder="e.g. Lab 3"
+                                  value={labRoom}
+                                  onChange={(e) => setLabRoom(e.target.value)}
+                                />
+                              </div>
+                              <div className="form-field">
+                                <label htmlFor="labCapacity">Lab Capacity</label>
+                                <input
+                                  id="labCapacity"
+                                  type="number"
+                                  min="1"
+                                  className="form-control"
+                                  value={labCapacity}
+                                  onChange={(e) => setLabCapacity(e.target.value)}
+                                />
+                              </div>
+                              <div className="form-field">
+                                <label htmlFor="labDaysPerWeek">Lab Days / Week</label>
+                                <select
+                                  id="labDaysPerWeek"
+                                  className="form-control"
+                                  value={labDaysPerWeek}
+                                  onChange={(e) => {
+                                    const count = Number(e.target.value);
+                                    setLabDaysPerWeek(count);
+                                    setLabDays((prev) => prev.slice(0, count));
+                                  }}
+                                >
+                                  {[1, 2, 3, 4, 5].map((n) => (
+                                    <option key={n} value={n}>
+                                      {n} {n === 1 ? "day" : "days"} / week
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div className="form-field">
+                                <label>Lab Days (pick up to {labDaysPerWeek})</label>
+                                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                                  {["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"].map((day) => {
+                                    const active = labDays.includes(day);
+                                    return (
+                                      <button
+                                        key={day}
+                                        type="button"
+                                        onClick={() => {
+                                          const next = active
+                                            ? labDays.filter((d) => d !== day)
+                                            : labDays.length < labDaysPerWeek
+                                              ? [...labDays, day]
+                                              : [...labDays.slice(1), day];
+                                          setLabDays(next);
+                                        }}
+                                        style={{
+                                          padding: "6px 12px",
+                                          borderRadius: "8px",
+                                          border: "1px solid #cbd5e1",
+                                          cursor: "pointer",
+                                          fontWeight: 600,
+                                          fontSize: "13px",
+                                          backgroundColor: active ? "#2563eb" : "transparent",
+                                          color: active ? "#ffffff" : "inherit",
+                                        }}
+                                      >
+                                        {day}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div className="form-field">
+                                <label>Lab Time (Start – End)</label>
+                                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                                  <input
+                                    type="time"
+                                    className="form-control"
+                                    value={labTimeStart}
+                                    onChange={(e) => setLabTimeStart(e.target.value)}
+                                  />
+                                  <span>–</span>
+                                  <input
+                                    type="time"
+                                    className="form-control"
+                                    value={labTimeEnd}
+                                    onChange={(e) => setLabTimeEnd(e.target.value)}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                      {courseSessionType === "Lecture" &&
+                        (extraSessionType === "Tutorial" ||
+                          extraSessionType === "Both") && (
+                          <div
+                            className="form-field"
+                            style={{
+                              gridColumn: "1 / -1",
+                              padding: "14px",
+                              borderRadius: "10px",
+                              border: "1px solid var(--border-subtle, #cbd5e1)",
+                              background: "rgba(16, 185, 129, 0.05)",
+                            }}
+                          >
+                            <strong style={{ display: "block", marginBottom: "10px" }}>
+                              Tutorial Section Details
+                            </strong>
+                            <div className="form-grid">
+                              <div className="form-field">
+                                <label htmlFor="tutSection">Tutorial Section Number</label>
+                                <input
+                                  id="tutSection"
+                                  type="text"
+                                  className="form-control"
+                                  value={tutSection}
+                                  onChange={(e) => setTutSection(e.target.value)}
+                                />
+                              </div>
+                              <div className="form-field">
+                                <label htmlFor="tutRoom">Tutorial Room</label>
+                                <input
+                                  id="tutRoom"
+                                  type="text"
+                                  className="form-control"
+                                  placeholder="e.g. Room 204"
+                                  value={tutRoom}
+                                  onChange={(e) => setTutRoom(e.target.value)}
+                                />
+                              </div>
+                              <div className="form-field">
+                                <label htmlFor="tutCapacity">Tutorial Capacity</label>
+                                <input
+                                  id="tutCapacity"
+                                  type="number"
+                                  min="1"
+                                  className="form-control"
+                                  value={tutCapacity}
+                                  onChange={(e) => setTutCapacity(e.target.value)}
+                                />
+                              </div>
+                              <div className="form-field">
+                                <label htmlFor="tutDaysPerWeek">Tutorial Days / Week</label>
+                                <select
+                                  id="tutDaysPerWeek"
+                                  className="form-control"
+                                  value={tutDaysPerWeek}
+                                  onChange={(e) => {
+                                    const count = Number(e.target.value);
+                                    setTutDaysPerWeek(count);
+                                    setTutDays((prev) => prev.slice(0, count));
+                                  }}
+                                >
+                                  {[1, 2, 3, 4, 5].map((n) => (
+                                    <option key={n} value={n}>
+                                      {n} {n === 1 ? "day" : "days"} / week
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div className="form-field">
+                                <label>Tutorial Days (pick up to {tutDaysPerWeek})</label>
+                                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                                  {["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"].map((day) => {
+                                    const active = tutDays.includes(day);
+                                    return (
+                                      <button
+                                        key={day}
+                                        type="button"
+                                        onClick={() => {
+                                          const next = active
+                                            ? tutDays.filter((d) => d !== day)
+                                            : tutDays.length < tutDaysPerWeek
+                                              ? [...tutDays, day]
+                                              : [...tutDays.slice(1), day];
+                                          setTutDays(next);
+                                        }}
+                                        style={{
+                                          padding: "6px 12px",
+                                          borderRadius: "8px",
+                                          border: "1px solid #cbd5e1",
+                                          cursor: "pointer",
+                                          fontWeight: 600,
+                                          fontSize: "13px",
+                                          backgroundColor: active ? "#059669" : "transparent",
+                                          color: active ? "#ffffff" : "inherit",
+                                        }}
+                                      >
+                                        {day}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div className="form-field">
+                                <label>Tutorial Time (Start – End)</label>
+                                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                                  <input
+                                    type="time"
+                                    className="form-control"
+                                    value={tutTimeStart}
+                                    onChange={(e) => setTutTimeStart(e.target.value)}
+                                  />
+                                  <span>–</span>
+                                  <input
+                                    type="time"
+                                    className="form-control"
+                                    value={tutTimeEnd}
+                                    onChange={(e) => setTutTimeEnd(e.target.value)}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
 
                       <div className="form-field">
                         <label htmlFor="capacity">Capacity</label>
@@ -479,6 +1010,10 @@ export function AdminCoursesPage() {
                                   className="admin-course-link"
                                 >
                                   {course.courseName}
+                                  {(course as any).sectionNumber &&
+                                  !course.courseName.includes((course as any).sectionNumber)
+                                    ? ` (Section ${(course as any).sectionNumber})`
+                                    : ""}
                                 </Link>
                               </td>
                               <td>
@@ -503,13 +1038,25 @@ export function AdminCoursesPage() {
                               </td>
                               <td>
                                 {course.status === "ACTIVE" ? (
-                                  <Button
-                                    variant="danger"
-                                    size="sm"
-                                    onClick={() => handleArchiveCourse(course)}
-                                  >
-                                    Archive
-                                  </Button>
+                                  <div style={{ display: "flex", gap: "6px" }}>
+                                    <Button
+                                      variant="secondary"
+                                      size="sm"
+                                      onClick={() => openSectionModal(course)}
+                                    >
+                                      Add Section / Lab / Tut
+                                    </Button>
+                                    <Button
+                                      variant="danger"
+                                      size="sm"
+                                      onClick={() => handleArchiveCourse(course)}
+                                    >
+                                      {(course as any).sessionType === "Lab" ||
+                                      (course as any).sessionType === "Tutorial"
+                                        ? "Remove"
+                                        : "Archive"}
+                                    </Button>
+                                  </div>
                                 ) : (
                                   <span className="muted-action">Archived</span>
                                 )}
@@ -654,6 +1201,281 @@ export function AdminCoursesPage() {
           </>
         )}
       </div>
+
+      <Modal
+        title={`Add Section — ${sectionModalCourse?.courseCode || ""}`}
+        isOpen={!!sectionModalCourse}
+        onClose={() => setSectionModalCourse(null)}
+      >
+        <form onSubmit={handleAddSectionSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          <div style={{ fontSize: "13px", color: "var(--ink-secondary, #64748b)" }}>
+            Lecture Timing:{" "}
+            <strong>
+              {(sectionModalCourse as any)?.daysOfWeek || "Same as parent"} •{" "}
+              {(sectionModalCourse as any)?.startTime || "10:00"} –{" "}
+              {(sectionModalCourse as any)?.endTime || "11:30"}
+            </strong>
+          </div>
+
+          <div className="form-grid">
+            <div className="form-field">
+              <label>Lecture Section Number</label>
+              <input
+                type="text"
+                className="form-control"
+                value={secNumber}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSecNumber(val);
+                  if (val) {
+                    setSecLabNumber(`${val}A`);
+                    setSecTutNumber(`${val}B`);
+                  }
+                }}
+                required
+              />
+            </div>
+            <div className="form-field">
+              <label>Lecture Days</label>
+              <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
+                {["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"].map((d) => {
+                  const active = secDays.includes(d);
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() =>
+                        setSecDays((prev) =>
+                          active ? prev.filter((x) => x !== d) : [...prev, d]
+                        )
+                      }
+                      style={{
+                        padding: "4px 8px",
+                        borderRadius: "6px",
+                        border: "1px solid #cbd5e1",
+                        fontSize: "12px",
+                        cursor: "pointer",
+                        backgroundColor: active ? "#2563eb" : "transparent",
+                        color: active ? "#ffffff" : "inherit",
+                      }}
+                    >
+                      {d}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="form-field">
+              <label>Lecture Time (Start – End)</label>
+              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                <input
+                  type="time"
+                  className="form-control"
+                  value={secStart}
+                  onChange={(e) => setSecStart(e.target.value)}
+                />
+                <span>–</span>
+                <input
+                  type="time"
+                  className="form-control"
+                  value={secEnd}
+                  onChange={(e) => setSecEnd(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="form-field">
+              <label>Room</label>
+              <input
+                type="text"
+                className="form-control"
+                value={secRoom}
+                onChange={(e) => setSecRoom(e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>Capacity</label>
+              <input
+                type="number"
+                min="1"
+                className="form-control"
+                value={secCapacity}
+                onChange={(e) => setSecCapacity(e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>Add Lab / Tutorial</label>
+              <select
+                className="form-control"
+                value={secExtra}
+                onChange={(e) =>
+                  setSecExtra(e.target.value as "None" | "Lab" | "Tutorial" | "Both")
+                }
+              >
+                <option value="None">Lecture Only</option>
+                <option value="Lab">Also add Lab</option>
+                <option value="Tutorial">Also add Tutorial</option>
+                <option value="Both">Also add Both (Lab &amp; Tutorial)</option>
+              </select>
+            </div>
+          </div>
+
+          {(secExtra === "Lab" || secExtra === "Both") && (
+            <div style={{ padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+              <strong style={{ display: "block", marginBottom: "8px", fontSize: "13px" }}>
+                Lab Section
+              </strong>
+              <div className="form-grid">
+                <div className="form-field">
+                  <label>Lab Section #</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={secLabNumber}
+                    onChange={(e) => setSecLabNumber(e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Lab Room</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={secLabRoom}
+                    onChange={(e) => setSecLabRoom(e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Lab Days</label>
+                  <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
+                    {["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"].map((d) => {
+                      const active = secLabDays.includes(d);
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() =>
+                            setSecLabDays((prev) =>
+                              active ? prev.filter((x) => x !== d) : [...prev, d]
+                            )
+                          }
+                          style={{
+                            padding: "4px 8px",
+                            borderRadius: "6px",
+                            border: "1px solid #cbd5e1",
+                            fontSize: "12px",
+                            cursor: "pointer",
+                            backgroundColor: active ? "#2563eb" : "transparent",
+                            color: active ? "#ffffff" : "inherit",
+                          }}
+                        >
+                          {d}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="form-field">
+                  <label>Lab Time</label>
+                  <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                    <input
+                      type="time"
+                      className="form-control"
+                      value={secLabStart}
+                      onChange={(e) => setSecLabStart(e.target.value)}
+                    />
+                    <span>–</span>
+                    <input
+                      type="time"
+                      className="form-control"
+                      value={secLabEnd}
+                      onChange={(e) => setSecLabEnd(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {(secExtra === "Tutorial" || secExtra === "Both") && (
+            <div style={{ padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+              <strong style={{ display: "block", marginBottom: "8px", fontSize: "13px" }}>
+                Tutorial Section
+              </strong>
+              <div className="form-grid">
+                <div className="form-field">
+                  <label>Tutorial Section #</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={secTutNumber}
+                    onChange={(e) => setSecTutNumber(e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Tutorial Room</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={secTutRoom}
+                    onChange={(e) => setSecTutRoom(e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Tutorial Days</label>
+                  <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
+                    {["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"].map((d) => {
+                      const active = secTutDays.includes(d);
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() =>
+                            setSecTutDays((prev) =>
+                              active ? prev.filter((x) => x !== d) : [...prev, d]
+                            )
+                          }
+                          style={{
+                            padding: "4px 8px",
+                            borderRadius: "6px",
+                            border: "1px solid #cbd5e1",
+                            fontSize: "12px",
+                            cursor: "pointer",
+                            backgroundColor: active ? "#059669" : "transparent",
+                            color: active ? "#ffffff" : "inherit",
+                          }}
+                        >
+                          {d}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="form-field">
+                  <label>Tutorial Time</label>
+                  <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                    <input
+                      type="time"
+                      className="form-control"
+                      value={secTutStart}
+                      onChange={(e) => setSecTutStart(e.target.value)}
+                    />
+                    <span>–</span>
+                    <input
+                      type="time"
+                      className="form-control"
+                      value={secTutEnd}
+                      onChange={(e) => setSecTutEnd(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <Button type="submit" variant="primary" disabled={submittingSection}>
+            {submittingSection ? "Adding Section..." : "Save Section"}
+          </Button>
+        </form>
+      </Modal>
     </MainLayout>
   );
 }

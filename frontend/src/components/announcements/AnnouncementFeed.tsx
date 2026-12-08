@@ -14,6 +14,7 @@ interface Announcement {
   createdBy?: {
     fullName: string;
     role: string;
+    avatarUrl?: string | null;
   };
 }
 
