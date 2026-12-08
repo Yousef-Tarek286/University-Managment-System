@@ -126,48 +126,6 @@ const registerForCourse = async ({ studentId, courseId }) => {
 
     const newEnrolledCount = currentEnrolledCount + 1;
 
-    // Auto-enroll in associated Lab / Tutorial sections for this course
-    const baseCode = course.courseCode.split("-SEC")[0];
-    const relatedSections = await tx.course.findMany({
-      where: {
-        id: { not: parsedCourseId },
-        status: "ACTIVE",
-        courseCode: { startsWith: `${baseCode}-` },
-        sessionType: { in: ["Lab", "Tutorial"] },
-      },
-      select: { id: true, capacity: true, sectionNumber: true },
-    });
-
-    for (const sec of relatedSections) {
-      if (
-        course.sectionNumber &&
-        sec.sectionNumber &&
-        !sec.sectionNumber.startsWith(course.sectionNumber)
-      ) {
-        continue;
-      }
-      const secCount = await tx.enrollment.count({
-        where: { courseId: sec.id, status: "ENROLLED" },
-      });
-      if (secCount >= sec.capacity) continue;
-
-      const existingSec = await tx.enrollment.findUnique({
-        where: {
-          studentId_courseId: { studentId, courseId: sec.id },
-        },
-      });
-      if (!existingSec) {
-        await tx.enrollment.create({
-          data: { studentId, courseId: sec.id, status: "ENROLLED" },
-        });
-      } else if (existingSec.status !== "ENROLLED") {
-        await tx.enrollment.update({
-          where: { id: existingSec.id },
-          data: { status: "ENROLLED", enrollmentDate: new Date() },
-        });
-      }
-    }
-
     return {
       enrollmentId: enrollment.id,
       status: enrollment.status,

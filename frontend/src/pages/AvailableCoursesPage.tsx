@@ -27,6 +27,7 @@ export function AvailableCoursesPage() {
 
   const [search, setSearch] = useState("");
   const [selectedSemester, setSelectedSemester] = useState("");
+  const [selectedType, setSelectedType] = useState("");
 
   const [isLoading, setIsLoading] = useState(true);
   const [actionCourseId, setActionCourseId] = useState<number | null>(null);
@@ -220,6 +221,18 @@ export function AvailableCoursesPage() {
             </option>
           ))}
         </select>
+
+        <select
+          className="form-control semester-select"
+          value={selectedType}
+          onChange={(e) => setSelectedType(e.target.value)}
+          aria-label="Filter by session type"
+        >
+          <option value="">All section types</option>
+          <option value="Lecture">Lectures</option>
+          <option value="Lab">Labs</option>
+          <option value="Tutorial">Tutorials</option>
+        </select>
       </section>
 
       {feedback && (
@@ -242,18 +255,24 @@ export function AvailableCoursesPage() {
         </div>
       ) : (
         <section className="courses-grid">
-          {courses.map((course) => (
-            <CourseCard
-              key={course.id}
-              course={course}
-              showActions
-              isAuthenticatedStudent={isStudent}
-              isEnrolled={Boolean(enrolledMap[course.id])}
-              isActionLoading={actionCourseId === course.id}
-              onEnroll={handleEnroll}
-              onDrop={handleDrop}
-            />
-          ))}
+          {courses
+            .filter((course) =>
+              selectedType
+                ? (course.sessionType || "Lecture") === selectedType
+                : true
+            )
+            .map((course) => (
+              <CourseCard
+                key={course.id}
+                course={course}
+                showActions
+                isAuthenticatedStudent={isStudent}
+                isEnrolled={Boolean(enrolledMap[course.id])}
+                isActionLoading={actionCourseId === course.id}
+                onEnroll={handleEnroll}
+                onDrop={handleDrop}
+              />
+            ))}
         </section>
       )}
     </div>

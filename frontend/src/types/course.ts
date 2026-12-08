@@ -6,6 +6,7 @@ export interface CourseDoctor {
   id: number;
   fullName: string;
   email: string;
+  avatarUrl?: string | null;
 }
 
 export interface Semester {
@@ -24,6 +25,13 @@ export interface Course {
   enrolledCount: number;
   remainingSeats: number;
   status: "ACTIVE" | "ARCHIVED";
+  sessionType?: string;
+  sectionNumber?: string | null;
+  daysOfWeek?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  sessionsPerWeek?: number;
+  room?: string | null;
   doctor: CourseDoctor | null;
   semester: Semester | null;
 }

@@ -69,6 +69,17 @@
   line-height: 1.55;
 }
 
+.course-schedule-line {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--brand-ink);
+  background-color: var(--brand-tint);
+  border: 1px solid var(--brand-tint-border);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
 .course-instructor {
   display: flex;
   align-items: center;
