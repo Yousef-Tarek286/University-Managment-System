@@ -70,8 +70,6 @@ function AdminUsersPage() {
     password: "",
     role: "STUDENT" as UserRole,
     department: "",
-    studentNumber: "",
-    employeeNumber: "",
   });
 
   const loadUsers = async () => {
@@ -117,14 +115,11 @@ function AdminUsersPage() {
         password: form.password,
         role: form.role,
         department: form.department.trim(),
-        ...(form.role === "STUDENT"
-          ? { studentNumber: form.studentNumber.trim() }
-          : { employeeNumber: form.employeeNumber.trim() }),
       };
 
       await createUser(userData);
 
-      setSuccess("Account created successfully.");
+      setSuccess("Account created successfully with an auto-generated ID.");
 
       setForm({
         fullName: "",
@@ -132,8 +127,6 @@ function AdminUsersPage() {
         password: "",
         role: "STUDENT",
         department: "",
-        studentNumber: "",
-        employeeNumber: "",
       });
 
       await loadUsers();
@@ -283,6 +276,7 @@ function AdminUsersPage() {
                 <table className="data-table">
                   <thead>
                     <tr>
+                      <th>ID Number</th>
                       <th>Name</th>
                       <th>Email</th>
                       <th>Role</th>
@@ -294,13 +288,18 @@ function AdminUsersPage() {
                   <tbody>
                     {users.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="empty-users-cell">
+                        <td colSpan={6} className="empty-users-cell">
                           No users match the current filter.
                         </td>
                       </tr>
                     ) : (
                       users.map((item) => (
                         <tr key={item.id}>
+                          <td>
+                            <span className="badge badge-code">
+                              {item.studentNumber || item.employeeNumber || "—"}
+                            </span>
+                          </td>
                           <td>
                             <strong>{item.fullName}</strong>
                           </td>
@@ -407,33 +406,15 @@ function AdminUsersPage() {
                 />
               </div>
 
-              {form.role === "STUDENT" ? (
-                <div className="form-field">
-                  <label htmlFor="studentNumber">Student number</label>
-                  <input
-                    id="studentNumber"
-                    name="studentNumber"
-                    className="form-control"
-                    value={form.studentNumber}
-                    onChange={handleFormChange}
-                    placeholder="Enter student number"
-                    required
-                  />
-                </div>
-              ) : (
-                <div className="form-field">
-                  <label htmlFor="employeeNumber">Employee number</label>
-                  <input
-                    id="employeeNumber"
-                    name="employeeNumber"
-                    className="form-control"
-                    value={form.employeeNumber}
-                    onChange={handleFormChange}
-                    placeholder="Enter employee number"
-                    required
-                  />
-                </div>
-              )}
+              <div className="form-field">
+                <label>University ID</label>
+                <input
+                  className="form-control"
+                  value="Auto-generated (STU/DOC-YYYY-ID)"
+                  disabled
+                  readOnly
+                />
+              </div>
 
               <div className="form-actions full-width">
                 <Button type="submit" variant="primary" disabled={saving}>
