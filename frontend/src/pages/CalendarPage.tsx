@@ -38,20 +38,34 @@ function CalendarPage() {
   >("ALL");
 
   useEffect(() => {
+    const token = localStorage.getItem("token");
+    const headers: Record<string, string> = token
+      ? { Authorization: `Bearer ${token}` }
+      : {};
+    const coursesUrl =
+      user?.role === "STUDENT" && token
+        ? "http://localhost:3000/api/enrollments/my-courses"
+        : "http://localhost:3000/api/courses";
+
     Promise.all([
       fetch("http://localhost:3000/api/calendar/events")
         .then((res) => res.json())
         .catch(() => []),
-      fetch("http://localhost:3000/api/courses")
+      fetch(coursesUrl, { headers })
         .then((res) => res.json())
         .catch(() => []),
     ])
       .then(([eventsData, coursesData]) => {
         if (Array.isArray(eventsData)) setEvents(eventsData);
-        if (Array.isArray(coursesData)) setCourses(coursesData);
+        if (Array.isArray(coursesData)) {
+          const normalized = coursesData.map((item: any) =>
+            item.course ? item.course : item
+          );
+          setCourses(normalized);
+        }
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [user?.role]);
 
   const filtered =
     filter === "ALL" ? events : events.filter((e) => e.type === filter);
@@ -141,7 +155,7 @@ function CalendarPage() {
       </div>
 
       {loading ? (
-        <p>Loading calendar events...</p>
+        <p>Load ing calendar events...</p>
       ) : filtered.length === 0 ? (
         <Card title="Schedule">
           <p>No upcoming events found.</p>
