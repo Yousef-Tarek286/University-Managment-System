@@ -59,7 +59,9 @@ export function AdminCoursesPage() {
   const [courseEndDate, setCourseEndDate] = useState("");
   const [courseTiming, setCourseTiming] = useState("");
   const [courseRoom, setCourseRoom] = useState("");
+  const [courseSection, setCourseSection] = useState("");
   const [courseSessionType, setCourseSessionType] = useState("Lecture");
+  const [extraSessionType, setExtraSessionType] = useState<"None" | "Lab" | "Tutorial">("None");
   const [submittingCourse, setSubmittingCourse] = useState(false);
 
   const [semesterName, setSemesterName] = useState("");
@@ -322,6 +324,18 @@ export function AdminCoursesPage() {
                       </div>
 
                       <div className="form-field">
+                        <label htmlFor="courseSection">Section</label>
+                        <input
+                          id="courseSection"
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. Section 1"
+                          value={courseSection}
+                          onChange={(e) => setCourseSection(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="form-field">
                         <label htmlFor="courseSessionType">Type</label>
                         <select
                           id="courseSessionType"
@@ -332,9 +346,30 @@ export function AdminCoursesPage() {
                           <option value="Lecture">Lecture</option>
                           <option value="Lab">Lab</option>
                           <option value="Tutorial">Tutorial</option>
-                          <option value="Section">Section</option>
                         </select>
                       </div>
+
+                      {courseSessionType === "Lecture" && (
+                        <div className="form-field">
+                          <label htmlFor="extraSessionType">
+                            Add Lab / Tutorial (Optional)
+                          </label>
+                          <select
+                            id="extraSessionType"
+                            className="form-control"
+                            value={extraSessionType}
+                            onChange={(e) =>
+                              setExtraSessionType(
+                                e.target.value as "None" | "Lab" | "Tutorial"
+                              )
+                            }
+                          >
+                            <option value="None">None</option>
+                            <option value="Lab">Also add Lab</option>
+                            <option value="Tutorial">Also add Tutorial</option>
+                          </select>
+                        </div>
+                      )}
 
                       <div className="form-field">
                         <label htmlFor="capacity">Capacity</label>
