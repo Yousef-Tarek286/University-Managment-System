@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/useTheme";
 import { getHomeRouteForRole } from "../../utils/navigation";
+import api from "../../services/api";
 import { AppIcon, BrandCrest, type IconName } from "./common/AppIcon";
 import "./MainLayout.css";
 
@@ -45,7 +46,6 @@ const NAV_LINKS: Record<UserRole, NavItem[]> = {
   ],
   ADMIN: [
     { label: "Manage Users", path: "/admin/users", icon: "users" },
-    { label: "Calendar", path: "/calendar", icon: "catalog" },
     { label: "Manage Courses", path: "/admin/courses", icon: "courses" },
     { label: "Course Catalog", path: "/courses", icon: "catalog" },
     { label: "Profile", path: "/profile", icon: "profile" },
@@ -71,13 +71,11 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
     const loadAvatar = () => {
       const token = localStorage.getItem("token");
       if (!token) return;
-      fetch("http://localhost:3000/api/auth/me", {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data?.user) {
-            setAvatarUrl(data.user.avatarUrl || null);
+      api
+        .get<{ user?: { avatarUrl?: string | null } }>("/auth/me")
+        .then((res) => {
+          if (res.data?.user) {
+            setAvatarUrl(res.data.user.avatarUrl || null);
           }
         })
         .catch(() => {});

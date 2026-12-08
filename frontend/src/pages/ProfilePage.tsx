@@ -144,20 +144,12 @@ export default function ProfilePage() {
                             setAvatarMsg("");
                             const formData = new FormData();
                             formData.append("avatar", file);
-                            const res = await fetch(
-                              "http://localhost:3000/api/users/profile/avatar",
-                              {
-                                method: "PATCH",
-                                headers: {
-                                  Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                                },
-                                body: formData,
-                              }
+                            const res = await api.patch<{ user: UserProfile }>(
+                              "/users/profile/avatar",
+                              formData,
+                              { headers: { "Content-Type": "multipart/form-data" } }
                             );
-                            const data = await res.json();
-                            if (!res.ok) {
-                              throw new Error(data.error || "Failed to upload PFP");
-                            }
+                            const data = res.data;
                             setUser(data.user);
                             localStorage.setItem("user", JSON.stringify(data.user));
                             window.dispatchEvent(new Event("user-updated"));
@@ -181,19 +173,10 @@ export default function ProfilePage() {
                           try {
                             setUploadingAvatar(true);
                             setAvatarMsg("");
-                            const res = await fetch(
-                              "http://localhost:3000/api/users/profile/avatar",
-                              {
-                                method: "DELETE",
-                                headers: {
-                                  Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                                },
-                              }
+                            const res = await api.delete<{ user: UserProfile }>(
+                              "/users/profile/avatar"
                             );
-                            const data = await res.json();
-                            if (!res.ok) {
-                              throw new Error(data.error || "Failed to remove PFP");
-                            }
+                            const data = res.data;
                             setUser(data.user);
                             localStorage.setItem("user", JSON.stringify(data.user));
                             window.dispatchEvent(new Event("user-updated"));
