@@ -2,6 +2,12 @@
 import bcrypt from "bcrypt";
 import prisma from "../config/prisma.js";
 
+function formatUniversityNumber(role, id, createdAt = new Date()) {
+  const year = new Date(createdAt).getFullYear();
+  const paddedId = String(id).padStart(4, "0");
+  return role === "STUDENT" ? `STU-${year}-${paddedId}` : `DOC-${year}-${paddedId}`;
+}
+
 const userController = {
   // GET /api/users
   // List users with optional search and role filters.
@@ -99,45 +105,43 @@ const userController = {
       }
 
       const normalizedEmail = email.trim().toLowerCase();
-
-      if (role === "STUDENT" && !studentNumber?.trim()) {
-        return res.status(400).json({
-          message: "Student number is required for student accounts.",
-        });
-      }
-
-      if (role === "DOCTOR" && !employeeNumber?.trim()) {
-        return res.status(400).json({
-          message: "Employee number is required for doctor accounts.",
-        });
-      }
-
       const passwordHash = await bcrypt.hash(password, 10);
 
-      const user = await prisma.user.create({
-        data: {
-          fullName: fullName.trim(),
-          email: normalizedEmail,
-          passwordHash,
+      const user = await prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            fullName: fullName.trim(),
+            email: normalizedEmail,
+            passwordHash,
+            role,
+            department: department?.trim() || null,
+          },
+        });
+
+        const generatedNumber = formatUniversityNumber(
           role,
-          department: department?.trim() || null,
-          studentNumber:
-            role === "STUDENT" ? studentNumber.trim() : null,
-          employeeNumber:
-            role === "DOCTOR" ? employeeNumber.trim() : null,
-        },
-        select: {
-          id: true,
-          fullName: true,
-          email: true,
-          role: true,
-          isActive: true,
-          department: true,
-          avatarUrl: true,
-          studentNumber: true,
-          employeeNumber: true,
-          createdAt: true,
-        },
+          created.id,
+          created.createdAt
+        );
+
+        return tx.user.update({
+          where: { id: created.id },
+          data:
+            role === "STUDENT"
+              ? { studentNumber: studentNumber?.trim() || generatedNumber }
+              : { employeeNumber: employeeNumber?.trim() || generatedNumber },
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            role: true,
+            isActive: true,
+            department: true,
+            studentNumber: true,
+            employeeNumber: true,
+            createdAt: true,
+          },
+        });
       });
 
       return res.status(201).json({
