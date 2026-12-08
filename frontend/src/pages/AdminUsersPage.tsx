@@ -50,6 +50,37 @@ function getRoleBadgeClass(role: string): string {
   }
 }
 
+const DEPARTMENTS = ["ITCS", "Engineering", "Medicine"] as const;
+
+function generateSecurePassword(length = 12): string {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const symbols = "!@#$%&*";
+  const all = upper + lower + digits + symbols;
+
+  const bytes = new Uint32Array(length);
+  crypto.getRandomValues(bytes);
+
+  const chars = [
+    upper[bytes[0] % upper.length],
+    lower[bytes[1] % lower.length],
+    digits[bytes[2] % digits.length],
+    symbols[bytes[3] % symbols.length],
+  ];
+
+  for (let i = 4; i < length; i++) {
+    chars.push(all[bytes[i] % all.length]);
+  }
+
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = bytes[i] % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+
+  return chars.join("");
+}
+
 function AdminUsersPage() {
   const { user: currentUser } = useAuth();
   const layoutRole = normalizeRole(currentUser?.role);
@@ -69,8 +100,10 @@ function AdminUsersPage() {
     email: "",
     password: "",
     role: "STUDENT" as UserRole,
-    department: "",
+    department: "ITCS",
   });
+  const [autoPassword, setAutoPassword] = useState(false);
+  const [copiedPassword, setCopiedPassword] = useState(false);
 
   const loadUsers = async () => {
     try {
@@ -117,17 +150,25 @@ function AdminUsersPage() {
         department: form.department.trim(),
       };
 
-      await createUser(userData);
+      const createdRes = await createUser(userData);
+      const generatedId =
+        createdRes?.user?.studentNumber || createdRes?.user?.employeeNumber;
 
-      setSuccess("Account created successfully with an auto-generated ID.");
+      setSuccess(
+        `Account created for ${form.fullName.trim()}${
+          generatedId ? ` (${generatedId})` : ""
+        }${autoPassword ? ` — Temporary password: ${form.password}` : "."}`
+      );
 
       setForm({
         fullName: "",
         email: "",
         password: "",
         role: "STUDENT",
-        department: "",
+        department: "ITCS",
       });
+      setAutoPassword(false);
+      setCopiedPassword(false);
 
       await loadUsers();
       setActiveTab("all");
@@ -366,18 +407,75 @@ function AdminUsersPage() {
               </div>
 
               <div className="form-field">
-                <label htmlFor="password">Initial password</label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  className="form-control"
-                  minLength={8}
-                  value={form.password}
-                  onChange={handleFormChange}
-                  placeholder="At least 8 characters"
-                  required
-                />
+                <div className="password-label-row">
+                  <label htmlFor="password">Initial password</label>
+                  <label className="auto-pass-toggle">
+                    <input
+                      type="checkbox"
+                      checked={autoPassword}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setAutoPassword(checked);
+                        setCopiedPassword(false);
+                        setForm((prev) => ({
+                          ...prev,
+                          password: checked ? generateSecurePassword() : "",
+                        }));
+                      }}
+                    />
+                    <span>Auto-generate</span>
+                  </label>
+                </div>
+
+                {autoPassword ? (
+                  <div className="generated-password-row">
+                    <input
+                      id="password"
+                      name="password"
+                      type="text"
+                      className="form-control"
+                      value={form.password}
+                      readOnly
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setCopiedPassword(false);
+                        setForm((prev) => ({
+                          ...prev,
+                          password: generateSecurePassword(),
+                        }));
+                      }}
+                    >
+                      Regenerate
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(form.password);
+                        setCopiedPassword(true);
+                      }}
+                    >
+                      {copiedPassword ? "Copied" : "Copy"}
+                    </Button>
+                  </div>
+                ) : (
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    className="form-control"
+                    minLength={8}
+                    value={form.password}
+                    onChange={handleFormChange}
+                    placeholder="At least 8 characters"
+                    required
+                  />
+                )}
               </div>
 
               <div className="form-field">
@@ -396,14 +494,20 @@ function AdminUsersPage() {
 
               <div className="form-field">
                 <label htmlFor="department">Department</label>
-                <input
+                <select
                   id="department"
                   name="department"
                   className="form-control"
                   value={form.department}
                   onChange={handleFormChange}
-                  placeholder="Enter department"
-                />
+                  required
+                >
+                  {DEPARTMENTS.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="form-field">
