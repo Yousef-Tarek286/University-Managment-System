@@ -94,6 +94,7 @@ function AdminUsersPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [uploadingUserId, setUploadingUserId] = useState<number | null>(null);
 
   const [form, setForm] = useState({
     fullName: "",
@@ -323,6 +324,7 @@ function AdminUsersPage() {
                       <th>Role</th>
                       <th>Department</th>
                       <th>Status</th>
+                      <th>Profile Picture</th>
                     </tr>
                   </thead>
 
@@ -361,6 +363,113 @@ function AdminUsersPage() {
                             >
                               {item.isActive ? "Active" : "Inactive"}
                             </span>
+                          </td>
+                          <td>
+                            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                              {(item as any).avatarUrl ? (
+                                <img
+                                  src={(item as any).avatarUrl}
+                                  alt={item.fullName}
+                                  style={{
+                                    width: "28px",
+                                    height: "28px",
+                                    borderRadius: "50%",
+                                    objectFit: "cover",
+                                  }}
+                                />
+                              ) : null}
+                              <label
+                                className="btn btn-secondary btn-sm"
+                                style={{
+                                  cursor: uploadingUserId === item.id ? "not-allowed" : "pointer",
+                                  opacity: uploadingUserId === item.id ? 0.6 : 1,
+                                }}
+                              >
+                                {uploadingUserId === item.id ? "Uploading..." : "Set PFP"}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  disabled={uploadingUserId === item.id}
+                                  style={{ display: "none" }}
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    try {
+                                      setUploadingUserId(item.id);
+                                      setError("");
+                                      setSuccess("");
+                                      const formData = new FormData();
+                                      formData.append("avatar", file);
+                                      const res = await fetch(
+                                        `http://localhost:3000/api/users/${item.id}/avatar`,
+                                        {
+                                          method: "PATCH",
+                                          headers: {
+                                            Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+                                          },
+                                          body: formData,
+                                        }
+                                      );
+                                      const data = await res.json();
+                                      if (!res.ok) {
+                                        throw new Error(data.error || "Failed to update PFP");
+                                      }
+                                      setUsers((prev) =>
+                                        prev.map((u) =>
+                                          u.id === item.id
+                                            ? { ...u, avatarUrl: data.user?.avatarUrl }
+                                            : u
+                                        )
+                                      );
+                                      setSuccess(`Updated PFP for ${item.fullName}.`);
+                                    } catch (err) {
+                                      setError(getErrorMessage(err));
+                                    } finally {
+                                      setUploadingUserId(null);
+                                    }
+                                  }}
+                                />
+                              </label>
+                              {(item as any).avatarUrl && (
+                                <Button
+                                  variant="danger"
+                                  size="sm"
+                                  disabled={uploadingUserId === item.id}
+                                  onClick={async () => {
+                                    try {
+                                      setUploadingUserId(item.id);
+                                      setError("");
+                                      setSuccess("");
+                                      const res = await fetch(
+                                        `http://localhost:3000/api/users/${item.id}/avatar`,
+                                        {
+                                          method: "DELETE",
+                                          headers: {
+                                            Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+                                          },
+                                        }
+                                      );
+                                      if (res.ok) {
+                                        setUsers((prev) =>
+                                          prev.map((u) =>
+                                            u.id === item.id
+                                              ? { ...u, avatarUrl: null }
+                                              : u
+                                          )
+                                        );
+                                        setSuccess(`Removed PFP for ${item.fullName}.`);
+                                      }
+                                    } catch (err) {
+                                      setError(getErrorMessage(err));
+                                    } finally {
+                                      setUploadingUserId(null);
+                                    }
+                                  }}
+                                >
+                                  Remove
+                                </Button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))

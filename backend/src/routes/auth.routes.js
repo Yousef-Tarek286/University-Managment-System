@@ -18,6 +18,7 @@ router.get("/me", authenticateToken, async (req, res) => {
         email: true,
         role: true,
         isActive: true,
+        avatarUrl: true,
       },
     });
 

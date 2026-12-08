@@ -14,6 +14,7 @@ import AdminUsersPage from "./pages/AdminUsersPage";
 import DoctorCoursesPage from "./pages/DoctorCoursesPage";
 import StudentDashboard from "./pages/StudentDashboard";
 import DoctorDashboard from "./pages/DoctorDashboard";
+import CalendarPage from "./pages/CalendarPage";
 import ProfilePage from "./pages/ProfilePage";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
 
@@ -54,6 +55,9 @@ function App() {
 
             {/* Public routes */}
             <Route path="/login" element={<LoginPage />} />
+            <Route element={<ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />}>
+              <Route path="/calendar" element={<CalendarPage />} />
+            </Route>
             <Route path="/courses" element={<AvailableCoursesPage />} />
 
             {/* Authenticated course details */}

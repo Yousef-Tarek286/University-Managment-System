@@ -1,0 +1,235 @@
+.calendar-header {
+  background: linear-gradient(135deg, #1e293b, #2563eb);
+  color: #ffffff;
+  padding: 24px 28px;
+  border-radius: 14px;
+  margin-bottom: 20px;
+}
+
+.calendar-header h1 {
+  margin: 0 0 6px 0;
+  font-size: 26px;
+}
+
+.calendar-header p {
+  margin: 0;
+  opacity: 0.9;
+}
+
+.calendar-filters {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.calendar-filter-btn {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle, #cbd5e1);
+  background: transparent;
+  color: var(--ink-secondary, #64748b);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.calendar-filter-btn.active {
+  background-color: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
+
+.calendar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.calendar-event-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background-color: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+}
+
+.calendar-type-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+
+.calendar-type-badge.semester {
+  background-color: rgba(37, 99, 235, 0.12);
+  color: #2563eb;
+}
+
+.calendar-type-badge.assignment {
+  background-color: rgba(245, 158, 11, 0.15);
+  color: #d97706;
+}
+
+.calendar-type-badge.quiz {
+  background-color: rgba(16, 185, 129, 0.15);
+  color: #059669;
+}
+
+.calendar-event-info {
+  flex: 1;
+}
+
+.calendar-event-info h3 {
+  margin: 0 0 4px 0;
+  font-size: 15px;
+}
+
+.calendar-event-info p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-secondary, #64748b);
+}
+
+.calendar-event-date {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-secondary, #64748b);
+}
+
+/* Weekly Timetable */
+.timetable-wrapper {
+  overflow-x: auto;
+}
+
+.timetable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.timetable th,
+.timetable td {
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.timetable th {
+  background-color: rgba(37, 99, 235, 0.08);
+  font-weight: 700;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.timetable-time {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink-secondary, #64748b);
+  width: 150px;
+}
+
+.timetable-course-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background-color: rgba(37, 99, 235, 0.1);
+  border-left: 3px solid #2563eb;
+  cursor: pointer;
+}
+
+.timetable-hover-card {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 260px;
+  padding: 14px;
+  border-radius: 12px;
+  background-color: var(--bg-surface, #ffffff);
+  color: var(--ink-primary, #0f172a);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
+  z-index: 40;
+  pointer-events: none;
+}
+
+.timetable-course-chip:hover .timetable-hover-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hover-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hover-type-pill {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: rgba(37, 99, 235, 0.12);
+  color: #2563eb;
+}
+
+.hover-instructor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hover-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2563eb, #4f46e5);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hover-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-secondary, #64748b);
+}
+
+.timetable-code {
+  font-weight: 700;
+  font-size: 12px;
+  color: #2563eb;
+}
+
+.timetable-name {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.timetable-doc {
+  font-size: 11px;
+  color: var(--ink-secondary, #64748b);
+}
+
+.timetable-empty {
+  color: var(--ink-secondary, #94a3b8);
+}

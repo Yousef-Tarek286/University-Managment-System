@@ -45,6 +45,7 @@ const userController = {
           role: true,
           isActive: true,
           department: true,
+          avatarUrl: true,
           studentNumber: true,
           employeeNumber: true,
           createdAt: true,

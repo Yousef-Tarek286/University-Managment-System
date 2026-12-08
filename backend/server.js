@@ -6,6 +6,7 @@ import { fileURLToPath } from "url";
 import "dotenv/config";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import multer from "multer";
 import prisma from "./src/config/prisma.js";
 import courseRoutes from "./src/routes/course.routes.js";
 import materialRoutes from "./src/routes/material.routes.js";
@@ -95,6 +96,7 @@ app.post("/api/auth/login", async (req, res) => {
         email: user.email,
         role: user.role,
         fullName: user.fullName,
+        avatarUrl: user.avatarUrl,
       },
     });
   } catch (error) {
@@ -158,7 +160,7 @@ app.post(
           createdById: req.user.id,
         },
         include: {
-          createdBy: { select: { fullName: true, role: true } },
+          createdBy: { select: { fullName: true, role: true, avatarUrl: true } },
         },
       });
 
@@ -208,7 +210,7 @@ app.get("/api/courses/:id/announcements", authenticateToken, async (req, res) =>
         const announcements = await prisma.announcement.findMany({
             where: { courseId },
             include: {
-                createdBy: { select: { fullName: true, role: true } },
+                createdBy: { select: { fullName: true, role: true, avatarUrl: true } },
             },
             orderBy: { createdAt: "desc" },
         });
@@ -247,7 +249,7 @@ app.get("/api/announcements/feed", authenticateToken, async (req, res) => {
     const announcements = await prisma.announcement.findMany({
       where,
       include: {
-        createdBy: { select: { fullName: true, role: true } },
+        createdBy: { select: { fullName: true, role: true, avatarUrl: true } },
         course: { select: { courseCode: true, courseName: true } },
       },
       orderBy: { createdAt: "desc" },
@@ -258,6 +260,80 @@ app.get("/api/announcements/feed", authenticateToken, async (req, res) => {
     return res.status(500).json({ error: "Failed to fetch feed" });
   }
 });
+const avatarUpload = multer({ storage: multer.memoryStorage() });
+
+app.patch("/api/users/profile/avatar", authenticateToken, avatarUpload.single("avatar"), async (req, res) => {
+  try {
+    let avatarUrl = req.body?.avatarUrl || null;
+    if (req.file) {
+      avatarUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
+    }
+    if (!avatarUrl) {
+      return res.status(400).json({ error: "No avatar image provided" });
+    }
+    const updated = await prisma.user.update({
+      where: { id: req.user.id },
+      data: { avatarUrl },
+      select: { id: true, fullName: true, email: true, role: true, isActive: true, avatarUrl: true },
+    });
+    return res.status(200).json({ user: updated });
+  } catch (error) {
+    console.error("Update avatar error:", error);
+    return res.status(500).json({ error: "Failed to update profile picture" });
+  }
+});
+
+app.patch("/api/users/:id/avatar", authenticateToken, authorizeRole("ADMIN"), avatarUpload.single("avatar"), async (req, res) => {
+  try {
+    const userId = Number(req.params.id);
+    let avatarUrl = req.body?.avatarUrl || null;
+    if (req.file) {
+      avatarUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
+    }
+    if (!avatarUrl) {
+      return res.status(400).json({ error: "No avatar image provided" });
+    }
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: { avatarUrl },
+      select: { id: true, fullName: true, email: true, role: true, isActive: true, avatarUrl: true },
+    });
+    return res.status(200).json({ user: updated });
+  } catch (error) {
+    console.error("Admin update avatar error:", error);
+    return res.status(500).json({ error: "Failed to update user profile picture" });
+  }
+});
+
+app.delete("/api/users/profile/avatar", authenticateToken, async (req, res) => {
+  try {
+    const updated = await prisma.user.update({
+      where: { id: req.user.id },
+      data: { avatarUrl: null },
+      select: { id: true, fullName: true, email: true, role: true, isActive: true, avatarUrl: true },
+    });
+    return res.status(200).json({ user: updated });
+  } catch (error) {
+    console.error("Remove avatar error:", error);
+    return res.status(500).json({ error: "Failed to remove profile picture" });
+  }
+});
+
+app.delete("/api/users/:id/avatar", authenticateToken, authorizeRole("ADMIN"), async (req, res) => {
+  try {
+    const userId = Number(req.params.id);
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: { avatarUrl: null },
+      select: { id: true, fullName: true, email: true, role: true, isActive: true, avatarUrl: true },
+    });
+    return res.status(200).json({ user: updated });
+  } catch (error) {
+    console.error("Admin remove avatar error:", error);
+    return res.status(500).json({ error: "Failed to remove user profile picture" });
+  }
+});
+
 app.use("/api/users", userRoutes);
 
 // Serve built frontend in production (when bundled into backend/public)
@@ -269,6 +345,102 @@ if (fs.existsSync(indexHtmlPath)) {
 }
 
 app.use(errorHandler);
+// Notifications routes
+app.get("/api/notifications", async (req, res) => {
+    try {
+        const userId = Number(req.query.userId) || 1;
+        const notifications = await prisma.notification.findMany({
+            where: { userId },
+            orderBy: { createdAt: "desc" },
+        });
+        return res.status(200).json(notifications);
+    } catch (error) {
+        console.error("Get notifications error:", error);
+        return res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+});
+
+app.patch("/api/notifications/read-all", async (req, res) => {
+    try {
+        const userId = Number(req.query.userId) || 1;
+        await prisma.notification.updateMany({
+            where: { userId, isRead: false },
+            data: { isRead: true },
+        });
+        return res.status(200).json({ message: "All notifications marked as read" });
+    } catch (error) {
+        console.error("Mark all read error:", error);
+        return res.status(500).json({ error: "Failed to mark all as read" });
+    }
+});
+
+app.patch("/api/notifications/:id/read", async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const updated = await prisma.notification.update({
+            where: { id },
+            data: { isRead: true },
+        });
+        return res.status(200).json(updated);
+    } catch (error) {
+        console.error("Mark notification read error:", error);
+        return res.status(500).json({ error: "Failed to mark notification as read" });
+    }
+});
+
+// Calendar events endpoint
+app.get("/api/calendar/events", async (req, res) => {
+    try {
+        const [semesters, assignments, quizzes] = await Promise.all([
+            prisma.semester.findMany({ orderBy: { startDate: "asc" } }),
+            prisma.assignment.findMany({
+                include: { course: { select: { code: true, name: true } } },
+                orderBy: { dueDate: "asc" },
+            }),
+            prisma.quiz.findMany({
+                include: { course: { select: { code: true, name: true } } },
+                orderBy: { createdAt: "asc" },
+            }),
+        ]);
+
+        const events = [
+            ...semesters.map((s) => ({
+                id: `sem-start-${s.id}`,
+                title: `${s.name} Starts`,
+                date: s.startDate,
+                type: "SEMESTER",
+                course: "University-wide",
+            })),
+            ...semesters.map((s) => ({
+                id: `sem-end-${s.id}`,
+                title: `${s.name} Ends`,
+                date: s.endDate,
+                type: "SEMESTER",
+                course: "University-wide",
+            })),
+            ...assignments.map((a) => ({
+                id: `assign-${a.id}`,
+                title: `Assignment: ${a.title}`,
+                date: a.dueDate,
+                type: "ASSIGNMENT",
+                course: `${a.course.code} - ${a.course.name}`,
+            })),
+            ...quizzes.map((q) => ({
+                id: `quiz-${q.id}`,
+                title: `Quiz: ${q.title}`,
+                date: q.createdAt,
+                type: "QUIZ",
+                course: `${q.course.code} - ${q.course.name}`,
+            })),
+        ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+        return res.status(200).json(events);
+    } catch (error) {
+        console.error("Get calendar events error:", error);
+        return res.status(500).json({ error: "Failed to fetch calendar events" });
+    }
+});
+
 // Start server
 app.listen(PORT, () => {
   console.log(`Backend running at http://localhost:${PORT}`);
