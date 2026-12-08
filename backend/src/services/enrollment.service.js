@@ -26,7 +26,7 @@ const registerForCourse = async ({ studentId, courseId }) => {
   return prisma.$transaction(async (tx) => {
     // 1. Lock the Course row so concurrent enrollment requests serialize cleanly
     const lockedCourses = await tx.$queryRaw`
-      SELECT id, "courseName", "courseCode", capacity, status, "semesterId"
+      SELECT id, "courseName", "courseCode", capacity, status, "semesterId", "sessionType", "sectionNumber"
       FROM "Course"
       WHERE id = ${parsedCourseId}
       FOR UPDATE
@@ -72,6 +72,63 @@ const registerForCourse = async ({ studentId, courseId }) => {
       }
       if (existing.status === "COMPLETED") {
         throw new AppError("You have already completed this course", 400);
+      }
+    }
+
+    // 4b. Enforce per-course Lecture uniqueness & matching Lab/Tutorial section
+    const baseCode = course.courseCode.replace(/-(SEC|LAB|TUT)[A-Za-z0-9-]*$/i, "");
+    const studentCourseEnrollments = await tx.enrollment.findMany({
+      where: {
+        studentId,
+        status: "ENROLLED",
+        course: {
+          OR: [
+            { courseCode: baseCode },
+            { courseCode: { startsWith: `${baseCode}-` } },
+          ],
+        },
+      },
+      select: {
+        course: {
+          select: {
+            id: true,
+            courseCode: true,
+            sessionType: true,
+            sectionNumber: true,
+          },
+        },
+      },
+    });
+
+    const targetType = course.sessionType || "Lecture";
+    const enrolledLecture = studentCourseEnrollments.find(
+      (e) => (e.course.sessionType || "Lecture") === "Lecture"
+    )?.course;
+
+    if (targetType === "Lecture" && enrolledLecture) {
+      throw new AppError(
+        `You are already enrolled in ${baseCode} Lecture #${
+          enrolledLecture.sectionNumber || 1
+        }. Drop it first to switch sections.`,
+        409
+      );
+    }
+
+    if (targetType === "Lab" || targetType === "Tutorial") {
+      if (!enrolledLecture) {
+        throw new AppError(
+          `You must enroll in a ${baseCode} Lecture section before enrolling in a ${targetType}.`,
+          400
+        );
+      }
+
+      const lecSec = enrolledLecture.sectionNumber || "1";
+      const targetSec = course.sectionNumber || "1";
+      if (lecSec !== targetSec) {
+        throw new AppError(
+          `You are enrolled in ${baseCode} Lecture #${lecSec}, so you can only enroll in ${targetType} #${lecSec}.`,
+          400
+        );
       }
     }
 

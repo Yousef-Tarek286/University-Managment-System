@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import MainLayout from "../components/layout/MainLayout";
 import Card from "../components/layout/common/Card";
 import { formatTimeSlotLabel } from "../utils/schedule";
@@ -203,9 +204,15 @@ function CalendarPage() {
                                   );
 
                                 return (
-                                  <div
+                                  <Link
                                     key={`${course.id}-${day.short}-${slotKey}`}
+                                    to={`/courses/${course.id}`}
                                     className="timetable-course-chip"
+                                    style={{
+                                      textDecoration: "none",
+                                      color: "inherit",
+                                      cursor: "pointer",
+                                    }}
                                   >
                                     <span className="timetable-code">
                                       {course.courseCode}
@@ -273,7 +280,7 @@ function CalendarPage() {
                                         </div>
                                       </div>
                                     </div>
-                                  </div>
+                                  </Link>
                                 );
                               })}
                             </div>
