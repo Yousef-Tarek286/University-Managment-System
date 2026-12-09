@@ -14,11 +14,11 @@ model User {
   role              Role             @default(STUDENT)
   isActive          Boolean          @default(true)
   department        String?
-  avatarUrl         String?
   studentNumber     String?          @unique
   employeeNumber    String?          @unique
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
+  avatarUrl         String?
   announcements     Announcement[]
   taughtCourses     Course[]         @relation("DoctorAssignedCourses")
   uploadedMaterials CourseMaterial[]
@@ -26,6 +26,7 @@ model User {
   notifications     Notification[]
   createdQuizzes    Quiz[]
   quizAttempts      QuizAttempt[]
+  submissions       Submission[]
 }
 
 model Semester {
@@ -50,31 +51,32 @@ model Room {
 }
 
 model Course {
-  id            Int              @id @default(autoincrement())
-  courseName    String
-  courseCode    String           @unique
-  description   String?
+  id              Int              @id @default(autoincrement())
+  courseName      String
+  courseCode      String           @unique
+  description     String?
   capacity        Int              @default(30)
   status          CourseStatus     @default(ACTIVE)
-  sessionType     String           @default("Lecture")
-  sectionNumber   String?
-  daysOfWeek      String?
-  startTime       String?
-  endTime         String?
-  sessionsPerWeek Int              @default(1)
-  room            String?
-  startDate       DateTime?
-  endDate         DateTime?
   semesterId      Int?
-  doctorId      Int?
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
-  announcements Announcement[]
-  doctor        User?            @relation("DoctorAssignedCourses", fields: [doctorId], references: [id])
-  semester      Semester?        @relation(fields: [semesterId], references: [id])
-  materials     CourseMaterial[]
-  enrollments   Enrollment[]
-  quizzes       Quiz[]
+  doctorId        Int?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  daysOfWeek      String?
+  endDate         DateTime?
+  endTime         String?
+  room            String?
+  sectionNumber   String?
+  sessionType     String           @default("Lecture")
+  sessionsPerWeek Int              @default(1)
+  startDate       DateTime?
+  startTime       String?
+  announcements   Announcement[]
+  doctor          User?            @relation("DoctorAssignedCourses", fields: [doctorId], references: [id])
+  semester        Semester?        @relation(fields: [semesterId], references: [id])
+  materials       CourseMaterial[]
+  enrollments     Enrollment[]
+  quizzes         Quiz[]
+  assignments     Assignment[]
 }
 
 model Enrollment {
@@ -213,6 +215,7 @@ enum EnrollmentStatus {
   ENROLLED
   DROPPED
   COMPLETED
+  WAITLISTED
 }
 
 enum QuizStatus {
@@ -230,4 +233,34 @@ enum AttemptStatus {
   IN_PROGRESS
   SUBMITTED
   GRADED
+}
+
+model Assignment {
+  id          Int          @id @default(autoincrement())
+  title       String
+  description String?
+  dueDate     DateTime
+  maxScore    Float
+  courseId    Int
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([courseId])
+}
+
+model Submission {
+  id           Int        @id @default(autoincrement())
+  assignmentId Int
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  studentId    Int
+  student      User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  textContent  String?
+  fileUrl      String?
+  submittedAt  DateTime   @default(now())
+  score        Float?
+  feedback     String?
+
+  @@index([studentId])
 }
