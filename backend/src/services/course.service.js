@@ -318,50 +318,6 @@ const createCourse = async ({
     (slot) => slot.room && slot.startTime && slot.endTime
   );
 
-  if (newSlots.length > 0) {
-    const activeCourses = await prisma.course.findMany({
-      where: {
-        status: "ACTIVE",
-        daysOfWeek: { not: null },
-        ...(parsedSemesterId ? { semesterId: parsedSemesterId } : {}),
-      },
-      select: {
-        courseCode: true,
-        room: true,
-        daysOfWeek: true,
-        startTime: true,
-        endTime: true,
-      },
-    });
-
-    for (const existing of activeCourses) {
-      const existingSlots = parseScheduleSlots(
-        existing.daysOfWeek,
-        existing.startTime,
-        existing.endTime,
-        existing.room
-      );
-
-      for (const nSlot of newSlots) {
-        const hit = existingSlots.find(
-          (eSlot) =>
-            eSlot.room &&
-            eSlot.room === nSlot.room &&
-            eSlot.day === nSlot.day &&
-            nSlot.startTime < eSlot.endTime &&
-            nSlot.endTime > eSlot.startTime
-        );
-        if (hit) {
-          const error = new Error(
-            `Room conflict: ${hit.room.toUpperCase()} is already booked on ${nSlot.day.toUpperCase()} (${hit.startTime}-${hit.endTime}) for ${existing.courseCode}`
-          );
-          error.statusCode = 409;
-          throw error;
-        }
-      }
-    }
-  }
-
   const effectiveStartDate = semesterDates.startDate
     ? semesterDates.startDate
     : startDate
