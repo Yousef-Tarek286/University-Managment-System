@@ -37,22 +37,57 @@ interface ScheduledCourse extends Course {
 
 interface DraftSection {
   lectureSlot: ScheduleSlot;
+  doctorId: string;
   capacity: string;
   includeLab: boolean;
   labSlot: ScheduleSlot;
+  labDoctorId: string;
   includeTut: boolean;
   tutSlot: ScheduleSlot;
+  tutDoctorId: string;
 }
 
-function createEmptyDraftSection(defaultCapacity = "30"): DraftSection {
+function createEmptyDraftSection(
+  defaultCapacity = "30",
+  defaultDoctorId = ""
+): DraftSection {
   return {
     lectureSlot: { day: "Sun", startTime: "08:30", endTime: "10:30", room: "" },
+    doctorId: defaultDoctorId,
     capacity: defaultCapacity,
     includeLab: false,
     labSlot: { day: "Mon", startTime: "10:30", endTime: "12:30", room: "" },
+    labDoctorId: defaultDoctorId,
     includeTut: false,
     tutSlot: { day: "Wed", startTime: "12:30", endTime: "13:30", room: "" },
+    tutDoctorId: defaultDoctorId,
   };
+}
+
+function slotsOverlap(a: ScheduleSlot, b: ScheduleSlot): boolean {
+  return (
+    a.day === b.day && a.startTime < b.endTime && a.endTime > b.startTime
+  );
+}
+
+function validateSectionNoOverlap(
+  sec: DraftSection,
+  sectionLabel: string
+): string | null {
+  if (sec.includeLab && slotsOverlap(sec.lectureSlot, sec.labSlot)) {
+    return `${sectionLabel}: Lecture and Lab cannot overlap on ${sec.lectureSlot.day}.`;
+  }
+  if (sec.includeTut && slotsOverlap(sec.lectureSlot, sec.tutSlot)) {
+    return `${sectionLabel}: Lecture and Tutorial cannot overlap on ${sec.lectureSlot.day}.`;
+  }
+  if (
+    sec.includeLab &&
+    sec.includeTut &&
+    slotsOverlap(sec.labSlot, sec.tutSlot)
+  ) {
+    return `${sectionLabel}: Lab and Tutorial cannot overlap on ${sec.labSlot.day}.`;
+  }
+  return null;
 }
 
 function normalizeRole(role?: string): UserRole {
@@ -117,7 +152,6 @@ export function AdminCoursesPage() {
   const [courseCode, setCourseCode] = useState("");
   const [courseName, setCourseName] = useState("");
   const [semesterId, setSemesterId] = useState("");
-  const [doctorId, setDoctorId] = useState("");
   const [description, setDescription] = useState("");
   const [draftSections, setDraftSections] = useState<DraftSection[]>([
     createEmptyDraftSection("30"),
@@ -181,11 +215,23 @@ export function AdminCoursesPage() {
     e.preventDefault();
     setBanner(null);
 
+    const cleanCode = courseCode.trim().toUpperCase();
+    const previewLecStart = getNextSectionNumber(courses, cleanCode, "Lecture");
+    for (let i = 0; i < draftSections.length; i++) {
+      const overlapErr = validateSectionNoOverlap(
+        draftSections[i],
+        `Section #${previewLecStart + i}`
+      );
+      if (overlapErr) {
+        setBanner({ type: "error", text: overlapErr });
+        return;
+      }
+    }
+
     try {
       setSubmittingCourse(true);
-      const cleanCode = courseCode.trim().toUpperCase();
       const createdList: ScheduledCourse[] = [];
-      let nextLec = getNextSectionNumber(courses, cleanCode, "Lecture");
+      let nextLec = previewLecStart;
       let nextLab = getNextSectionNumber(courses, cleanCode, "Lab");
       let nextTut = getNextSectionNumber(courses, cleanCode, "Tutorial");
 
@@ -201,7 +247,7 @@ export function AdminCoursesPage() {
           capacity: Number(sec.capacity) || 30,
           description: description || undefined,
           semesterId: semesterId ? Number(semesterId) : null,
-          doctorId: doctorId ? Number(doctorId) : null,
+          doctorId: sec.doctorId ? Number(sec.doctorId) : null,
           sessionType: "Lecture",
           sectionNumber: secNum,
           ...lecSchedule,
@@ -212,13 +258,14 @@ export function AdminCoursesPage() {
         if (sec.includeLab) {
           const labNum = String(nextLab);
           const labSchedule = serializeScheduleSlots([sec.labSlot]);
+          const labDoc = sec.labDoctorId || sec.doctorId;
           const createdLab = await createCourse({
             courseCode: `${cleanCode}-LAB${labNum}`,
             courseName: `${courseName} (Lab)`,
             capacity: Number(sec.capacity) || 30,
             description: description || undefined,
             semesterId: semesterId ? Number(semesterId) : null,
-            doctorId: doctorId ? Number(doctorId) : null,
+            doctorId: labDoc ? Number(labDoc) : null,
             sessionType: "Lab",
             sectionNumber: labNum,
             ...labSchedule,
@@ -230,13 +277,14 @@ export function AdminCoursesPage() {
         if (sec.includeTut) {
           const tutNum = String(nextTut);
           const tutSchedule = serializeScheduleSlots([sec.tutSlot]);
+          const tutDoc = sec.tutDoctorId || sec.doctorId;
           const createdTut = await createCourse({
             courseCode: `${cleanCode}-TUT${tutNum}`,
             courseName: `${courseName} (Tutorial)`,
             capacity: Number(sec.capacity) || 30,
             description: description || undefined,
             semesterId: semesterId ? Number(semesterId) : null,
-            doctorId: doctorId ? Number(doctorId) : null,
+            doctorId: tutDoc ? Number(tutDoc) : null,
             sessionType: "Tutorial",
             sectionNumber: tutNum,
             ...tutSchedule,
@@ -250,7 +298,6 @@ export function AdminCoursesPage() {
       setCourseCode("");
       setCourseName("");
       setSemesterId("");
-      setDoctorId("");
       setDescription("");
       setDraftSections([createEmptyDraftSection("30")]);
       setBanner({
@@ -271,7 +318,12 @@ export function AdminCoursesPage() {
 
   const openSectionModal = (course: ScheduledCourse) => {
     setSectionModalCourse(course);
-    setModalDraft(createEmptyDraftSection(String(course.capacity || 30)));
+    setModalDraft(
+      createEmptyDraftSection(
+        String(course.capacity || 30),
+        course.doctor?.id ? String(course.doctor.id) : ""
+      )
+    );
   };
 
   const modalBaseCode = sectionModalCourse
@@ -292,6 +344,15 @@ export function AdminCoursesPage() {
     if (!sectionModalCourse) return;
     setBanner(null);
 
+    const overlapErr = validateSectionNoOverlap(
+      modalDraft,
+      `Section #${nextLectureSec}`
+    );
+    if (overlapErr) {
+      setBanner({ type: "error", text: overlapErr });
+      return;
+    }
+
     const cleanBaseName = sectionModalCourse.courseName.replace(
       /\s*\((Lab|Tutorial)\)$/i,
       ""
@@ -308,7 +369,7 @@ export function AdminCoursesPage() {
         capacity: Number(modalDraft.capacity) || sectionModalCourse.capacity,
         description: sectionModalCourse.description || undefined,
         semesterId: sectionModalCourse.semester?.id ?? null,
-        doctorId: sectionModalCourse.doctor?.id ?? null,
+        doctorId: modalDraft.doctorId ? Number(modalDraft.doctorId) : null,
         sessionType: "Lecture",
         sectionNumber: String(nextLectureSec),
         ...lecSchedule,
@@ -317,13 +378,14 @@ export function AdminCoursesPage() {
 
       if (modalDraft.includeLab) {
         const labSchedule = serializeScheduleSlots([modalDraft.labSlot]);
+        const labDoc = modalDraft.labDoctorId || modalDraft.doctorId;
         const lab = await createCourse({
           courseCode: `${modalBaseCode}-LAB${nextLabSec}`,
           courseName: `${cleanBaseName} (Lab)`,
           capacity: Number(modalDraft.capacity) || sectionModalCourse.capacity,
           description: sectionModalCourse.description || undefined,
           semesterId: sectionModalCourse.semester?.id ?? null,
-          doctorId: sectionModalCourse.doctor?.id ?? null,
+          doctorId: labDoc ? Number(labDoc) : null,
           sessionType: "Lab",
           sectionNumber: String(nextLabSec),
           ...labSchedule,
@@ -333,13 +395,14 @@ export function AdminCoursesPage() {
 
       if (modalDraft.includeTut) {
         const tutSchedule = serializeScheduleSlots([modalDraft.tutSlot]);
+        const tutDoc = modalDraft.tutDoctorId || modalDraft.doctorId;
         const tut = await createCourse({
           courseCode: `${modalBaseCode}-TUT${nextTutSec}`,
           courseName: `${cleanBaseName} (Tutorial)`,
           capacity: Number(modalDraft.capacity) || sectionModalCourse.capacity,
           description: sectionModalCourse.description || undefined,
           semesterId: sectionModalCourse.semester?.id ?? null,
-          doctorId: sectionModalCourse.doctor?.id ?? null,
+          doctorId: tutDoc ? Number(tutDoc) : null,
           sessionType: "Tutorial",
           sectionNumber: String(nextTutSec),
           ...tutSchedule,
@@ -537,23 +600,6 @@ export function AdminCoursesPage() {
                         </select>
                       </div>
 
-                      <div className="form-field">
-                        <label htmlFor="doctorId">Assign Instructor</label>
-                        <select
-                          id="doctorId"
-                          className="form-control"
-                          value={doctorId}
-                          onChange={(e) => setDoctorId(e.target.value)}
-                        >
-                          <option value="">Unassigned</option>
-                          {doctors.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.fullName} ({d.email})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
                       <div className="form-field full-width">
                         <label htmlFor="description">Description</label>
                         <textarea
@@ -611,6 +657,26 @@ export function AdminCoursesPage() {
                                       })
                                     }
                                   />
+                                </div>
+                                <div className="subsession-doctor">
+                                  <label htmlFor={`doc-${idx}`}>Instructor</label>
+                                  <select
+                                    id={`doc-${idx}`}
+                                    className="form-control"
+                                    value={sec.doctorId}
+                                    onChange={(e) =>
+                                      updateDraftSection(idx, {
+                                        doctorId: e.target.value,
+                                      })
+                                    }
+                                  >
+                                    <option value="">Unassigned</option>
+                                    {doctors.map((d) => (
+                                      <option key={d.id} value={d.id}>
+                                        {d.fullName}
+                                      </option>
+                                    ))}
+                                  </select>
                                 </div>
                               </div>
 
@@ -672,6 +738,26 @@ export function AdminCoursesPage() {
                                   <span className="badge badge-neutral">
                                     Lab #{assignedLabNum}
                                   </span>
+                                  <div className="subsession-doctor">
+                                    <label htmlFor={`lab-doc-${idx}`}>Instructor</label>
+                                    <select
+                                      id={`lab-doc-${idx}`}
+                                      className="form-control"
+                                      value={sec.labDoctorId}
+                                      onChange={(e) =>
+                                        updateDraftSection(idx, {
+                                          labDoctorId: e.target.value,
+                                        })
+                                      }
+                                    >
+                                      <option value="">Same as Lecture / Unassigned</option>
+                                      {doctors.map((d) => (
+                                        <option key={d.id} value={d.id}>
+                                          {d.fullName}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
                                 </div>
                                 <SingleSlotPicker
                                   slot={sec.labSlot}
@@ -689,6 +775,26 @@ export function AdminCoursesPage() {
                                   <span className="badge badge-neutral">
                                     Tutorial #{assignedTutNum}
                                   </span>
+                                  <div className="subsession-doctor">
+                                    <label htmlFor={`tut-doc-${idx}`}>Instructor</label>
+                                    <select
+                                      id={`tut-doc-${idx}`}
+                                      className="form-control"
+                                      value={sec.tutDoctorId}
+                                      onChange={(e) =>
+                                        updateDraftSection(idx, {
+                                          tutDoctorId: e.target.value,
+                                        })
+                                      }
+                                    >
+                                      <option value="">Same as Lecture / Unassigned</option>
+                                      {doctors.map((d) => (
+                                        <option key={d.id} value={d.id}>
+                                          {d.fullName}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
                                 </div>
                                 <SingleSlotPicker
                                   slot={sec.tutSlot}
@@ -972,6 +1078,27 @@ export function AdminCoursesPage() {
                     }
                     required
                   />
+                </div>
+                <div className="subsession-doctor">
+                  <label htmlFor="modalDoc">Instructor</label>
+                  <select
+                    id="modalDoc"
+                    className="form-control"
+                    value={modalDraft.doctorId}
+                    onChange={(e) =>
+                      setModalDraft((prev) => ({
+                        ...prev,
+                        doctorId: e.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">Unassigned</option>
+                    {doctors.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.fullName}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 

@@ -124,6 +124,22 @@
   width: 86px;
 }
 
+.subsession-doctor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.subsession-doctor label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.subsession-doctor select {
+  min-width: 170px;
+}
+
 .section-modal-form {
   display: flex;
   flex-direction: column;
