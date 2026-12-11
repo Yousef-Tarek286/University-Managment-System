@@ -17,6 +17,7 @@ import quizRoutes from "./src/routes/quiz.routes.js";
 import authRoutes from "./src/routes/auth.routes.js";
 import userRoutes from "./src/routes/user.routes.js";
 import errorHandler from "./src/middleware/errorHandler.js";
+import assignmentRoutes from "./src/routes/assignment.routes.js";
 import {
   authenticateToken,
   authorizeRole,
@@ -116,7 +117,7 @@ app.use("/api", doctorRoutes);
 app.use("/api/semesters", semesterRoutes);
 app.use("/api", quizRoutes);
 app.use("/api/auth", authRoutes);
-
+app.use("/api", assignmentRoutes);
 // 1. Create an announcement (course-specific or system-wide)
 app.post(
   "/api/announcements",

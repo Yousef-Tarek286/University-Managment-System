@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import axios from "axios";
@@ -19,9 +20,17 @@ import { getCourseStudents } from "../services/doctorService";
 import api from "../services/api";
 import AnnouncementFeed from "../components/announcements/AnnouncementFeed";
 import { CourseQuizzesTab } from "../components/quizzes/CourseQuizzesTab";
+import DoctorAssignments from "../components/assignments/DoctorAssignments";
+import StudentAssignments from "../components/assignments/StudentAssignments";
 import "./CourseDetailsPage.css";
 
-type TabKey = "materials" | "announcements" | "quizzes" | "participants";
+type TabKey =
+  | "materials"
+  | "announcements"
+  | "quizzes"
+  | "participants"
+  | "assignments";
+
 type UserRole = "STUDENT" | "DOCTOR" | "ADMIN";
 
 function normalizeRole(role?: string): UserRole {
@@ -139,7 +148,10 @@ function CourseDetailsPage() {
       setSelectedFile(null);
       setIsUploadOpen(false);
       setRefreshKey((k) => k + 1);
-      setUploadStatus({ type: "success", text: "Material uploaded successfully." });
+      setUploadStatus({
+        type: "success",
+        text: "Material uploaded successfully.",
+      });
     } catch (err) {
       const message = axios.isAxiosError(err)
         ? err.response?.data?.message || "Upload failed"
@@ -320,6 +332,19 @@ function CourseDetailsPage() {
                   <AppIcon name="users" size={16} />
                   Participants
                 </button>
+
+                {(role === "DOCTOR" || role === "STUDENT") && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "assignments"}
+                    className={`segmented-tab ${activeTab === "assignments" ? "active" : ""}`}
+                    onClick={() => setActiveTab("assignments")}
+                  >
+                    <AppIcon name="book" size={16} />
+                    Assignments
+                  </button>
+                )}
               </div>
             </div>
 
@@ -551,6 +576,14 @@ function CourseDetailsPage() {
                   </p>
                 )}
               </Card>
+            )}
+
+            {activeTab === "assignments" && role === "DOCTOR" && (
+              <DoctorAssignments courseId={course.id} />
+            )}
+
+            {activeTab === "assignments" && role === "STUDENT" && (
+              <StudentAssignments courseId={course.id} />
             )}
           </>
         )}

@@ -1,0 +1,275 @@
+
+/* ================================
+   Doctor Assignments
+================================ */
+
+.doctor-assignments {
+  width: 100%;
+  padding: 10px 0 25px;
+  color: #263445;
+}
+
+.doctor-assignments .assignments-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.doctor-assignments .assignments-header h2 {
+  margin: 0 0 6px;
+  font-size: 24px;
+  font-weight: 700;
+  color: #183b65;
+}
+
+.doctor-assignments .assignments-header p {
+  margin: 0;
+  color: #718096;
+  font-size: 14px;
+}
+
+/* Buttons */
+
+.doctor-assignments .btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.doctor-assignments .btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.doctor-assignments .btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.doctor-assignments .btn-primary {
+  background: #194477;
+  color: #ffffff;
+}
+
+.doctor-assignments .btn-primary:hover:not(:disabled) {
+  background: #12365f;
+}
+
+.doctor-assignments .btn-secondary {
+  background: #e8eef5;
+  color: #194477;
+}
+
+.doctor-assignments .btn-secondary:hover:not(:disabled) {
+  background: #d9e4f0;
+}
+
+/* Alerts */
+
+.doctor-assignments .alert {
+  padding: 13px 16px;
+  margin-bottom: 18px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.doctor-assignments .alert-error {
+  background: #fff0f0;
+  border: 1px solid #f5c2c2;
+  color: #b42318;
+}
+
+.doctor-assignments .alert-success {
+  background: #eaf7ef;
+  border: 1px solid #b8e2c5;
+  color: #207443;
+}
+
+/* Assignment form */
+
+.doctor-assignments .assignment-form {
+  padding: 24px;
+  margin-bottom: 25px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(25, 50, 80, 0.05);
+}
+
+.doctor-assignments .assignment-form h3 {
+  margin: 0 0 22px;
+  color: #183b65;
+  font-size: 19px;
+}
+
+.doctor-assignments .form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.doctor-assignments .form-field label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #455468;
+}
+
+.doctor-assignments .form-control {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #d5dce5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #263445;
+  font: inherit;
+  font-size: 14px;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.doctor-assignments .form-control:focus {
+  border-color: #194477;
+  box-shadow: 0 0 0 3px rgba(25, 68, 119, 0.1);
+}
+
+.doctor-assignments textarea.form-control {
+  resize: vertical;
+  min-height: 100px;
+}
+
+.doctor-assignments .form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+/* Assignment cards */
+
+.doctor-assignments .assignments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.doctor-assignments .assignment-card {
+  padding: 22px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(25, 50, 80, 0.04);
+}
+
+.doctor-assignments .assignment-card h3 {
+  margin: 0 0 12px;
+  color: #183b65;
+  font-size: 19px;
+}
+
+.doctor-assignments .assignment-card > p {
+  margin: 10px 0;
+  color: #596779;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.doctor-assignments .assignment-card > button {
+  margin-top: 12px;
+}
+
+/* Submissions */
+
+.doctor-assignments .assignment-submissions {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid #e5eaf0;
+}
+
+.doctor-assignments .assignment-submissions h4 {
+  margin: 0 0 16px;
+  color: #183b65;
+  font-size: 16px;
+}
+
+.doctor-assignments .submissions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.doctor-assignments .submission-card {
+  padding: 16px;
+  background: #f7f9fc;
+  border: 1px solid #e3e9f0;
+  border-radius: 9px;
+}
+
+.doctor-assignments .submission-card > strong {
+  display: block;
+  margin-bottom: 6px;
+  color: #263f5c;
+  font-size: 15px;
+}
+
+.doctor-assignments .submission-card p {
+  margin: 7px 0;
+  color: #68778a;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.doctor-assignments .submission-card .submission-text {
+  padding: 12px;
+  margin-top: 12px;
+  background: #ffffff;
+  border-radius: 7px;
+  color: #344256;
+  white-space: pre-wrap;
+}
+
+.doctor-assignments .submission-card button {
+  margin-top: 10px;
+}
+
+/* Empty state */
+
+.doctor-assignments .empty-state {
+  padding: 35px 20px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  color: #718096;
+}
+
+/* Responsive */
+
+@media (max-width: 600px) {
+  .doctor-assignments .assignments-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .doctor-assignments .assignment-form,
+  .doctor-assignments .assignment-card {
+    padding: 17px;
+  }
+
+  .doctor-assignments .form-actions {
+    flex-direction: column;
+  }
+
+  .doctor-assignments .form-actions .btn {
+    width: 100%;
+  }
+}
