@@ -76,8 +76,10 @@ function StudentDashboard() {
 
           <div className="metric-card">
             <span className="metric-label">Quizzes &amp; assessments</span>
-            <span className="metric-value accent-brass">Phase 2</span>
-            <p className="metric-note">Check announcements for upcoming dates</p>
+            <span className="metric-value accent-brass">Active</span>
+            <p className="metric-note">
+              Open any enrolled course to take quizzes &amp; review grades
+            </p>
           </div>
         </section>
 
