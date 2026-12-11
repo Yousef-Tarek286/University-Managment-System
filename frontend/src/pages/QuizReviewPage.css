@@ -1,0 +1,112 @@
+.quiz-review-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.review-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.review-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.review-kpi-box {
+  padding: 12px 14px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.review-kpi-val {
+  font-size: 1.15rem;
+  color: var(--ink-primary);
+}
+
+.text-pass {
+  color: #15803d;
+}
+
+.text-fail {
+  color: #b91c1c;
+}
+
+.review-questions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.review-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-option-row {
+  padding: 10px 12px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.review-option-row.chosen {
+  border-color: var(--brand-primary);
+}
+
+.review-option-row.correct {
+  background-color: rgba(22, 163, 74, 0.08);
+  border-color: rgba(22, 163, 74, 0.45);
+}
+
+.review-option-row.wrong {
+  background-color: rgba(220, 38, 38, 0.08);
+  border-color: rgba(220, 38, 38, 0.45);
+}
+
+.review-option-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.review-option-feedback {
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.review-expected {
+  font-size: 0.85rem;
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+
+.review-text-box {
+  padding: 12px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.review-feedback-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background-color: var(--brand-tint);
+  border: 1px solid var(--brand-tint-border);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  color: var(--ink-primary);
+}

@@ -17,6 +17,8 @@ import DoctorDashboard from "./pages/DoctorDashboard";
 import CalendarPage from "./pages/CalendarPage";
 import ProfilePage from "./pages/ProfilePage";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
+import QuizAttemptPage from "./pages/QuizAttemptPage";
+import QuizReviewPage from "./pages/QuizReviewPage";
 
 function HomeRedirect() {
   const { user, isLoading } = useAuth();
@@ -60,13 +62,18 @@ function App() {
             </Route>
             <Route path="/courses" element={<AvailableCoursesPage />} />
 
-            {/* Authenticated course details */}
+            {/* Authenticated course details & quiz attempts */}
             <Route
               element={
                 <ProtectedRoute allowedRoles={["STUDENT", "DOCTOR", "ADMIN"]} />
               }
             >
               <Route path="/courses/:id" element={<CourseDetailsPage />} />
+              <Route path="/attempts/:attemptId" element={<QuizAttemptPage />} />
+              <Route
+                path="/attempts/:attemptId/review"
+                element={<QuizReviewPage />}
+              />
             </Route>
 
             {/* Student and Doctor routes */}

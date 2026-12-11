@@ -24,9 +24,12 @@ model User {
   uploadedMaterials CourseMaterial[]
   enrollments       Enrollment[]
   notifications     Notification[]
-  createdQuizzes    Quiz[]
-  quizAttempts      QuizAttempt[]
-  submissions       Submission[]
+  createdQuizzes     Quiz[]
+  quizAttempts       QuizAttempt[]
+  submissions        Submission[]
+  questionCategories QuestionCategory[]
+  bankQuestions      Question[]         @relation("QuestionAuthor")
+  gradedAnswers      StudentAnswer[]    @relation("AnswerGrader")
 }
 
 model Semester {
@@ -75,8 +78,10 @@ model Course {
   semester        Semester?        @relation(fields: [semesterId], references: [id])
   materials       CourseMaterial[]
   enrollments     Enrollment[]
-  quizzes         Quiz[]
-  assignments     Assignment[]
+  quizzes            Quiz[]
+  assignments        Assignment[]
+  questionCategories QuestionCategory[]
+  bankQuestions      Question[]
 }
 
 model Enrollment {
@@ -120,34 +125,83 @@ model Announcement {
 }
 
 model Quiz {
-  id              Int           @id @default(autoincrement())
-  title           String
+  id                     Int              @id @default(autoincrement())
+  title                  String
+  description            String?
+  instructions           String?
+  durationMinutes        Int
+  totalMarks             Float            @default(100)
+  maxGrade               Float            @default(100)
+  passingGrade           Float?
+  startDate              DateTime
+  endDate                DateTime
+  status                 QuizStatus       @default(DRAFT)
+  maxAttempts            Int              @default(1)
+  shuffleQuestions       Boolean          @default(false)
+  shuffleOptions         Boolean          @default(false)
+  allowBackNavigation    Boolean          @default(true)
+  questionsPerPage       Int              @default(1)
+  gradingMethod          GradingMethod    @default(HIGHEST)
+  showScoreWhen          ReviewVisibility @default(IMMEDIATE)
+  showCorrectAnswersWhen ReviewVisibility @default(AFTER_CLOSE)
+  showFeedbackWhen       ReviewVisibility @default(AFTER_SUBMIT)
+  courseId               Int
+  createdById            Int
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+  quizQuestions          QuizQuestion[]
+  course                 Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdBy              User             @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  attempts               QuizAttempt[]
+
+  @@index([courseId, status])
+}
+
+model QuestionCategory {
+  id              Int                @id @default(autoincrement())
+  name            String
   description     String?
-  durationMinutes Int
-  totalMarks      Float         @default(100)
-  startDate       DateTime
-  endDate         DateTime
-  status          QuizStatus    @default(DRAFT)
   courseId        Int
+  parentId        Int?
   createdById     Int
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  course          Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  parent          QuestionCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children        QuestionCategory[] @relation("CategoryHierarchy")
+  createdBy       User               @relation(fields: [createdById], references: [id], onDelete: Cascade)
   questions       Question[]
-  course          Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  createdBy       User          @relation(fields: [createdById], references: [id], onDelete: Cascade)
-  attempts        QuizAttempt[]
+  randomQuizSlots QuizQuestion[]
+
+  @@unique([courseId, name])
+  @@index([courseId])
 }
 
 model Question {
-  id           Int              @id @default(autoincrement())
-  quizId       Int
-  questionText String
-  questionType QuestionType     @default(MCQ)
-  marks        Float            @default(1)
-  orderIndex   Int              @default(0)
-  quiz         Quiz             @relation(fields: [quizId], references: [id], onDelete: Cascade)
-  options      QuestionOption[]
-  answers      StudentAnswer[]
+  id               Int               @id @default(autoincrement())
+  courseId         Int
+  categoryId       Int?
+  createdById      Int
+  title            String?
+  questionText     String
+  questionType     QuestionType      @default(MCQ_SINGLE)
+  defaultMarks     Float             @default(1)
+  attachmentUrl    String?
+  attachmentName   String?
+  generalFeedback  String?
+  config           Json?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  course           Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  category         QuestionCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdBy        User              @relation("QuestionAuthor", fields: [createdById], references: [id], onDelete: Cascade)
+  options          QuestionOption[]
+  quizQuestions    QuizQuestion[]
+  attemptQuestions AttemptQuestion[]
+  answers          StudentAnswer[]
+
+  @@index([courseId, categoryId])
+  @@index([questionType])
 }
 
 model QuestionOption {
@@ -155,22 +209,72 @@ model QuestionOption {
   questionId        Int
   optionText        String
   isCorrect         Boolean         @default(false)
+  matchText         String?
+  fraction          Float?
+  feedback          String?
+  orderIndex        Int             @default(0)
   question          Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
   selectedInAnswers StudentAnswer[]
+
+  @@index([questionId, orderIndex])
+}
+
+model QuizQuestion {
+  id               Int               @id @default(autoincrement())
+  quizId           Int
+  questionId       Int?
+  randomCategoryId Int?
+  isRandom         Boolean           @default(false)
+  randomCount      Int               @default(1)
+  marks            Float             @default(1)
+  orderIndex       Int               @default(0)
+  quiz             Quiz              @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  question         Question?         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  randomCategory   QuestionCategory? @relation(fields: [randomCategoryId], references: [id], onDelete: SetNull)
+
+  @@index([quizId, orderIndex])
+  @@index([questionId])
 }
 
 model QuizAttempt {
-  id          Int             @id @default(autoincrement())
-  quizId      Int
-  studentId   Int
-  startedAt   DateTime        @default(now())
-  submittedAt DateTime?
-  score       Float?
-  status      AttemptStatus   @default(IN_PROGRESS)
-  isReleased  Boolean         @default(false)
-  quiz        Quiz            @relation(fields: [quizId], references: [id], onDelete: Cascade)
-  student     User            @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  answers     StudentAnswer[]
+  id                   Int               @id @default(autoincrement())
+  quizId               Int
+  studentId            Int
+  attemptNumber        Int               @default(1)
+  startedAt            DateTime          @default(now())
+  expiresAt            DateTime
+  submittedAt          DateTime?
+  score                Float?
+  maxScore             Float             @default(0)
+  percentage           Float?
+  timeTakenSeconds     Int?
+  status               AttemptStatus     @default(IN_PROGRESS)
+  isReleased           Boolean           @default(false)
+  isPreview            Boolean           @default(false)
+  currentQuestionIndex Int               @default(0)
+  quiz                 Quiz              @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  student              User              @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  attemptQuestions     AttemptQuestion[]
+  answers              StudentAnswer[]
+
+  @@unique([quizId, studentId, attemptNumber])
+  @@index([quizId, studentId])
+  @@index([status])
+}
+
+model AttemptQuestion {
+  id          Int         @id @default(autoincrement())
+  attemptId   Int
+  questionId  Int
+  orderIndex  Int         @default(0)
+  marks       Float       @default(1)
+  optionOrder Json?
+  isFlagged   Boolean     @default(false)
+  attempt     QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question    Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId, orderIndex])
 }
 
 model StudentAnswer {
@@ -179,13 +283,20 @@ model StudentAnswer {
   questionId       Int
   selectedOptionId Int?
   answerText       String?
-  isCorrect        Boolean         @default(false)
+  answerJson       Json?
+  isCorrect        Boolean?
   awardedMarks     Float           @default(0)
+  graderFeedback   String?
+  gradedById       Int?
+  gradedAt         DateTime?
+  updatedAt        DateTime        @updatedAt
   attempt          QuizAttempt     @relation(fields: [attemptId], references: [id], onDelete: Cascade)
   question         Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  selectedOption   QuestionOption? @relation(fields: [selectedOptionId], references: [id])
+  selectedOption   QuestionOption? @relation(fields: [selectedOptionId], references: [id], onDelete: SetNull)
+  gradedBy         User?           @relation("AnswerGrader", fields: [gradedById], references: [id], onDelete: SetNull)
 
   @@unique([attemptId, questionId])
+  @@index([attemptId])
 }
 
 model Notification {
@@ -225,14 +336,37 @@ enum QuizStatus {
 }
 
 enum QuestionType {
-  MCQ
+  MCQ_SINGLE
+  MCQ_MULTI
   TRUE_FALSE
+  SHORT_ANSWER
+  NUMERICAL
+  ESSAY
+  MATCHING
+  FILL_BLANK
 }
 
 enum AttemptStatus {
   IN_PROGRESS
   SUBMITTED
+  PENDING_GRADING
   GRADED
+  EXPIRED
+}
+
+enum GradingMethod {
+  HIGHEST
+  AVERAGE
+  FIRST
+  LAST
+}
+
+enum ReviewVisibility {
+  IMMEDIATE
+  AFTER_SUBMIT
+  AFTER_CLOSE
+  MANUAL_RELEASE
+  NEVER
 }
 
 model Assignment {

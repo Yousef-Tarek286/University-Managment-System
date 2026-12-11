@@ -1,19 +1,22 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import Card from "../layout/common/Card";
 import Button from "../layout/common/Button";
-import Modal from "../layout/common/Modal";
 import LoadingSpinner from "../layout/common/LoadingSpinner";
+import { AppIcon } from "../layout/common/AppIcon";
 import {
-  createCourseQuiz,
+  deleteQuiz,
+  getCourseQuizGrades,
   getCourseQuizzes,
-  submitQuizAttempt,
+  startQuizAttempt,
+  startQuizPreview,
+  updateQuizStatus,
 } from "../../services/quizService";
-import type {
-  QuestionType,
-  Quiz,
-  QuizSubmitResult,
-} from "../../types/quiz";
+import { QuizBuilderModal } from "./QuizBuilderModal";
+import { QuestionBankPanel } from "./QuestionBankPanel";
+import { QuizReportsView } from "./QuizReportsView";
+import type { Quiz, QuizStatus } from "../../types/quiz";
 import "./CourseQuizzesTab.css";
 
 interface CourseQuizzesTabProps {
@@ -21,23 +24,36 @@ interface CourseQuizzesTabProps {
   canManage: boolean;
 }
 
-interface DraftQuestion {
-  questionText: string;
-  questionType: QuestionType;
-  marks: number;
-  options: Array<{ optionText: string; isCorrect: boolean }>;
+type DoctorSubView = "quizzes" | "bank" | "gradebook";
+type StudentSubView = "quizzes" | "grades";
+
+interface StaffGradebook {
+  quizzes: Array<{ id: number; title: string; totalMarks: number }>;
+  rows: Array<{
+    student: {
+      id: number;
+      fullName: string;
+      email: string;
+      studentNumber: string | null;
+    };
+    quizScores: Record<number, number | null>;
+    earnedTotal: number;
+    possibleTotal: number;
+    averagePercentage: number | null;
+  }>;
 }
 
-function createEmptyQuestion(): DraftQuestion {
-  return {
-    questionText: "",
-    questionType: "MCQ",
-    marks: 5,
-    options: [
-      { optionText: "", isCorrect: true },
-      { optionText: "", isCorrect: false },
-    ],
-  };
+interface StudentGradesData {
+  items: Array<{
+    quizId: number;
+    quizTitle: string;
+    totalMarks: number;
+    passingGrade: number | null;
+    gradingMethod: string;
+    attemptsTaken: number;
+    finalScore: number | null;
+    percentage: number | null;
+  }>;
 }
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -47,16 +63,12 @@ function getErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
 
-function formatSeconds(totalSeconds: number): string {
-  const mins = Math.floor(totalSeconds / 60);
-  const secs = totalSeconds % 60;
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-}
-
 export function CourseQuizzesTab({
   courseId,
   canManage,
 }: CourseQuizzesTabProps) {
+  const navigate = useNavigate();
+
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,573 +77,615 @@ export function CourseQuizzesTab({
     text: string;
   } | null>(null);
 
-  // Doctor Quiz Builder state
-  const [isBuilderOpen, setIsBuilderOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [durationMinutes, setDurationMinutes] = useState("15");
-  const [questions, setQuestions] = useState<DraftQuestion[]>([
-    createEmptyQuestion(),
-  ]);
-  const [creating, setCreating] = useState(false);
-  const [builderError, setBuilderError] = useState<string | null>(null);
+  const [doctorView, setDoctorView] = useState<DoctorSubView>("quizzes");
+  const [studentView, setStudentView] = useState<StudentSubView>("quizzes");
 
-  // Student Quiz Taker state
-  const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
-  const [answers, setAnswers] = useState<Record<number, number>>({});
-  const [submitting, setSubmitting] = useState(false);
-  const [attemptError, setAttemptError] = useState<string | null>(null);
-  const [submitResult, setSubmitResult] = useState<QuizSubmitResult | null>(
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const [editingQuiz, setEditingQuiz] = useState<Quiz | null>(null);
+  const [reportQuiz, setReportQuiz] = useState<Quiz | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [startingQuizId, setStartingQuizId] = useState<number | null>(null);
+
+  const [staffGradebook, setStaffGradebook] = useState<StaffGradebook | null>(
     null
   );
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
+  const [studentGrades, setStudentGrades] = useState<StudentGradesData | null>(
+    null
+  );
+  const [gradesLoading, setGradesLoading] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
-  useEffect(() => {
-    let cancelled = false;
-    getCourseQuizzes(courseId)
-      .then((data) => {
-        if (!cancelled) {
-          setQuizzes(data);
-          setError(null);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(getErrorMessage(err, "Failed to load quizzes."));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
+  const loadQuizzes = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getCourseQuizzes(courseId);
+      setQuizzes(data);
+      setNowMs(Date.now());
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to load quizzes."));
+    } finally {
+      setLoading(false);
+    }
   }, [courseId]);
 
   useEffect(() => {
-    if (!activeQuiz || submitResult || remainingSeconds <= 0) return;
-    const timer = setInterval(() => {
-      setRemainingSeconds((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [activeQuiz, submitResult, remainingSeconds]);
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) loadQuizzes();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadQuizzes]);
 
-  const handleQuestionChange = (
-    idx: number,
-    patch: Partial<DraftQuestion>
-  ) => {
-    setQuestions((prev) =>
-      prev.map((q, i) => (i === idx ? { ...q, ...patch } : q))
-    );
-  };
-
-  const handleTypeChange = (idx: number, nextType: QuestionType) => {
-    setQuestions((prev) =>
-      prev.map((q, i) => {
-        if (i !== idx) return q;
-        if (nextType === "TRUE_FALSE") {
-          return {
-            ...q,
-            questionType: "TRUE_FALSE",
-            options: [
-              { optionText: "True", isCorrect: true },
-              { optionText: "False", isCorrect: false },
-            ],
-          };
-        }
-        return {
-          ...q,
-          questionType: "MCQ",
-          options: [
-            { optionText: "", isCorrect: true },
-            { optionText: "", isCorrect: false },
-          ],
-        };
-      })
-    );
-  };
-
-  const handleOptionChange = (
-    qIdx: number,
-    oIdx: number,
-    optionText: string
-  ) => {
-    setQuestions((prev) =>
-      prev.map((q, i) =>
-        i !== qIdx
-          ? q
-          : {
-              ...q,
-              options: q.options.map((opt, j) =>
-                j === oIdx ? { ...opt, optionText } : opt
-              ),
-            }
-      )
-    );
-  };
-
-  const handleMarkCorrect = (qIdx: number, oIdx: number) => {
-    setQuestions((prev) =>
-      prev.map((q, i) =>
-        i !== qIdx
-          ? q
-          : {
-              ...q,
-              options: q.options.map((opt, j) => ({
-                ...opt,
-                isCorrect: j === oIdx,
-              })),
-            }
-      )
-    );
-  };
-
-  const handleAddOption = (qIdx: number) => {
-    setQuestions((prev) =>
-      prev.map((q, i) =>
-        i !== qIdx
-          ? q
-          : {
-              ...q,
-              options: [...q.options, { optionText: "", isCorrect: false }],
-            }
-      )
-    );
-  };
-
-  const handleCreateQuiz = async () => {
-    setBuilderError(null);
-    setCreating(true);
-    try {
-      const created = await createCourseQuiz(courseId, {
-        title,
-        description,
-        durationMinutes: Number(durationMinutes),
-        status: "PUBLISHED",
-        questions,
+  useEffect(() => {
+    let cancelled = false;
+    if (canManage && doctorView === "gradebook") {
+      Promise.resolve().then(() => {
+        if (!cancelled) setGradesLoading(true);
       });
-      setQuizzes((prev) => [created, ...prev]);
-      setIsBuilderOpen(false);
-      setTitle("");
-      setDescription("");
-      setDurationMinutes("15");
-      setQuestions([createEmptyQuestion()]);
+      getCourseQuizGrades(courseId)
+        .then((data) => {
+          if (!cancelled) setStaffGradebook(data as StaffGradebook);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setGradesLoading(false);
+        });
+    } else if (!canManage && studentView === "grades") {
+      Promise.resolve().then(() => {
+        if (!cancelled) setGradesLoading(true);
+      });
+      getCourseQuizGrades(courseId)
+        .then((data) => {
+          if (!cancelled) setStudentGrades(data as StudentGradesData);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setGradesLoading(false);
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [canManage, doctorView, studentView, courseId]);
+
+  const handleStatusChange = async (quizId: number, status: QuizStatus) => {
+    setFeedback(null);
+    try {
+      const updated = await updateQuizStatus(quizId, status);
+      setQuizzes((prev) => prev.map((q) => (q.id === quizId ? updated : q)));
       setFeedback({
         type: "success",
-        text: `Quiz "${created.title}" published.`,
+        text: `Quiz "${updated.title}" marked as ${status}.`,
       });
     } catch (err) {
-      setBuilderError(getErrorMessage(err, "Failed to create quiz."));
-    } finally {
-      setCreating(false);
+      setFeedback({
+        type: "error",
+        text: getErrorMessage(err, "Failed to update quiz status."),
+      });
     }
   };
 
-  const openQuizTaker = (quiz: Quiz) => {
-    setActiveQuiz(quiz);
-    setAnswers({});
-    setAttemptError(null);
-    setSubmitResult(null);
-    setRemainingSeconds(quiz.durationMinutes * 60);
-  };
-
-  const handleSubmitAttempt = async () => {
-    if (!activeQuiz) return;
-    setAttemptError(null);
-    setSubmitting(true);
-
+  const handleDeleteQuiz = async (quizId: number) => {
+    setFeedback(null);
     try {
-      const payload = activeQuiz.questions.map((q) => ({
-        questionId: q.id,
-        selectedOptionId: answers[q.id] ?? null,
-      }));
-      const result = await submitQuizAttempt(activeQuiz.id, payload);
-      setSubmitResult(result);
-      setQuizzes((prev) =>
-        prev.map((q) =>
-          q.id === activeQuiz.id
-            ? {
-                ...q,
-                myAttempt: {
-                  id: result.attemptId,
-                  score: result.score,
-                  status: "GRADED",
-                  submittedAt: result.submittedAt,
-                },
-              }
-            : q
-        )
-      );
+      await deleteQuiz(quizId);
+      setQuizzes((prev) => prev.filter((q) => q.id !== quizId));
+      setConfirmDeleteId(null);
+      setFeedback({ type: "success", text: "Quiz deleted." });
     } catch (err) {
-      setAttemptError(getErrorMessage(err, "Failed to submit quiz."));
-    } finally {
-      setSubmitting(false);
+      setFeedback({
+        type: "error",
+        text: getErrorMessage(err, "Failed to delete quiz."),
+      });
     }
   };
+
+  const handlePreviewQuiz = async (quizId: number) => {
+    setStartingQuizId(quizId);
+    try {
+      const attempt = await startQuizPreview(quizId);
+      navigate(`/attempts/${attempt.attemptId}`);
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: getErrorMessage(err, "Unable to preview quiz."),
+      });
+    } finally {
+      setStartingQuizId(null);
+    }
+  };
+
+  const handleStartOrResume = async (quiz: Quiz) => {
+    if (quiz.activeAttemptId) {
+      navigate(`/attempts/${quiz.activeAttemptId}`);
+      return;
+    }
+    setStartingQuizId(quiz.id);
+    setFeedback(null);
+    try {
+      const attempt = await startQuizAttempt(quiz.id);
+      navigate(`/attempts/${attempt.attemptId}`);
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: getErrorMessage(err, "Unable to start quiz attempt."),
+      });
+    } finally {
+      setStartingQuizId(null);
+    }
+  };
+
+  if (canManage && reportQuiz) {
+    return (
+      <QuizReportsView
+        quizId={reportQuiz.id}
+        quizTitle={reportQuiz.title}
+        onBack={() => {
+          setReportQuiz(null);
+          loadQuizzes();
+        }}
+      />
+    );
+  }
 
   return (
     <div className="quizzes-tab">
       {feedback && (
-        <div
-          className={`alert ${
-            feedback.type === "success" ? "alert-success" : "alert-error"
-          }`}
-        >
-          {feedback.text}
-        </div>
+        <div className={`alert alert-${feedback.type}`}>{feedback.text}</div>
       )}
 
-      <Card
-        title="Course Quizzes"
-        subtitle={
-          canManage
-            ? "Create and publish auto-graded quizzes for your enrolled students."
-            : "Complete available quizzes within their scheduled window."
-        }
-        actions={
-          canManage ? (
-            <Button variant="primary" onClick={() => setIsBuilderOpen(true)}>
-              Create Quiz
-            </Button>
-          ) : undefined
-        }
-      >
-        {loading ? (
-          <LoadingSpinner message="Loading quizzes..." />
-        ) : error ? (
-          <div className="alert alert-error">{error}</div>
-        ) : quizzes.length === 0 ? (
-          <div className="empty-state">
-            <p>
-              {canManage
-                ? "No quizzes created yet. Click Create Quiz to add one."
-                : "No quizzes have been published for this course yet."}
-            </p>
+      {/* Sub-navigation bar */}
+      <div className="quizzes-subnav">
+        {canManage ? (
+          <div className="quizzes-subnav-pills">
+            <button
+              type="button"
+              className={`qbank-cat-pill ${doctorView === "quizzes" ? "active" : ""}`}
+              onClick={() => setDoctorView("quizzes")}
+            >
+              Course Quizzes ({quizzes.length})
+            </button>
+            <button
+              type="button"
+              className={`qbank-cat-pill ${doctorView === "bank" ? "active" : ""}`}
+              onClick={() => setDoctorView("bank")}
+            >
+              Question Bank
+            </button>
+            <button
+              type="button"
+              className={`qbank-cat-pill ${doctorView === "gradebook" ? "active" : ""}`}
+              onClick={() => setDoctorView("gradebook")}
+            >
+              Quiz Gradebook
+            </button>
           </div>
         ) : (
-          <div className="quiz-list">
-            {quizzes.map((quiz) => (
-              <article key={quiz.id} className="quiz-item">
-                <div className="quiz-item-main">
-                  <div className="quiz-item-badges">
-                    <span
-                      className={`badge badge-pill ${
-                        quiz.status === "PUBLISHED"
-                          ? "badge-success"
-                          : "badge-neutral"
-                      }`}
-                    >
-                      {quiz.status}
-                    </span>
-                    <span className="badge badge-neutral">
-                      {quiz.durationMinutes} min
-                    </span>
-                    <span className="badge badge-code">
-                      {quiz.totalMarks} pts
-                    </span>
-                    <span className="badge badge-neutral">
-                      {quiz.questions.length}{" "}
-                      {quiz.questions.length === 1 ? "question" : "questions"}
-                    </span>
-                  </div>
-
-                  <h4 className="quiz-item-title">{quiz.title}</h4>
-                  {quiz.description && (
-                    <p className="quiz-item-desc">{quiz.description}</p>
-                  )}
-                </div>
-
-                <div className="quiz-item-actions">
-                  {canManage ? (
-                    <span className="badge badge-neutral">
-                      {quiz.attemptCount ?? 0}{" "}
-                      {(quiz.attemptCount ?? 0) === 1 ? "attempt" : "attempts"}
-                    </span>
-                  ) : quiz.myAttempt ? (
-                    <div className="quiz-score-pill">
-                      <span className="badge badge-success">
-                        Score: {quiz.myAttempt.score ?? 0} / {quiz.totalMarks}
-                      </span>
-                    </div>
-                  ) : (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => openQuizTaker(quiz)}
-                    >
-                      Start Quiz
-                    </Button>
-                  )}
-                </div>
-              </article>
-            ))}
+          <div className="quizzes-subnav-pills">
+            <button
+              type="button"
+              className={`qbank-cat-pill ${studentView === "quizzes" ? "active" : ""}`}
+              onClick={() => setStudentView("quizzes")}
+            >
+              Available Quizzes ({quizzes.length})
+            </button>
+            <button
+              type="button"
+              className={`qbank-cat-pill ${studentView === "grades" ? "active" : ""}`}
+              onClick={() => setStudentView("grades")}
+            >
+              My Quiz Grades
+            </button>
           </div>
         )}
-      </Card>
+      </div>
 
-      {/* Doctor Quiz Builder Modal */}
-      {canManage && (
-        <Modal
-          size="lg"
-          title="Create Quiz"
-          isOpen={isBuilderOpen}
-          onClose={() => setIsBuilderOpen(false)}
+      {/* Doctor Question Bank */}
+      {canManage && doctorView === "bank" && (
+        <QuestionBankPanel courseId={courseId} />
+      )}
+
+      {/* Doctor Gradebook */}
+      {canManage && doctorView === "gradebook" && (
+        <Card
+          title="Course Quiz Gradebook"
+          subtitle="Aggregated student grades using each quiz's configured grading policy"
         >
-          <div className="quiz-builder">
-            {builderError && (
-              <div className="alert alert-error">{builderError}</div>
-            )}
-
-            <div className="form-grid">
-              <div className="form-field">
-                <label htmlFor="quizTitle">Quiz Title</label>
-                <input
-                  id="quizTitle"
-                  type="text"
-                  className="form-control"
-                  placeholder="e.g. Week 4 Quick Quiz"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="quizDuration">Duration (minutes)</label>
-                <input
-                  id="quizDuration"
-                  type="number"
-                  min={1}
-                  className="form-control"
-                  value={durationMinutes}
-                  onChange={(e) => setDurationMinutes(e.target.value)}
-                />
-              </div>
-
-              <div className="form-field full-width">
-                <label htmlFor="quizDesc">Description (optional)</label>
-                <input
-                  id="quizDesc"
-                  type="text"
-                  className="form-control"
-                  placeholder="Topics covered or instructions"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
-              </div>
+          {gradesLoading ? (
+            <LoadingSpinner message="Loading gradebook..." />
+          ) : !staffGradebook || staffGradebook.rows.length === 0 ? (
+            <div className="empty-state">
+              <p>No enrolled students or published quizzes yet.</p>
             </div>
+          ) : (
+            <div className="data-table-wrapper">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    {staffGradebook.quizzes.map((q) => (
+                      <th key={q.id}>
+                        {q.title} ({q.totalMarks})
+                      </th>
+                    ))}
+                    <th>Total</th>
+                    <th>Average %</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {staffGradebook.rows.map((row) => (
+                    <tr key={row.student.id}>
+                      <td>
+                        <strong>{row.student.fullName}</strong>
+                        <div className="table-subtext">
+                          {row.student.studentNumber || row.student.email}
+                        </div>
+                      </td>
+                      {staffGradebook.quizzes.map((q) => (
+                        <td key={q.id}>
+                          {row.quizScores[q.id] !== null &&
+                          row.quizScores[q.id] !== undefined
+                            ? row.quizScores[q.id]
+                            : "—"}
+                        </td>
+                      ))}
+                      <td>
+                        <strong>
+                          {row.earnedTotal} / {row.possibleTotal}
+                        </strong>
+                      </td>
+                      <td>
+                        {row.averagePercentage !== null
+                          ? `${row.averagePercentage}%`
+                          : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
 
-            <div className="builder-questions">
-              {questions.map((q, qIdx) => (
-                <div key={qIdx} className="builder-question-box">
-                  <div className="builder-question-header">
-                    <strong>Question {qIdx + 1}</strong>
-                    <div className="builder-question-controls">
-                      <select
-                        className="form-control"
-                        value={q.questionType}
-                        onChange={(e) =>
-                          handleTypeChange(qIdx, e.target.value as QuestionType)
-                        }
-                      >
-                        <option value="MCQ">Multiple Choice</option>
-                        <option value="TRUE_FALSE">True / False</option>
-                      </select>
+      {/* Student Grades Overview */}
+      {!canManage && studentView === "grades" && (
+        <Card
+          title="My Quiz Grades"
+          subtitle="Summary of your finalized quiz scores in this course"
+        >
+          {gradesLoading ? (
+            <LoadingSpinner message="Loading quiz grades..." />
+          ) : !studentGrades || studentGrades.items.length === 0 ? (
+            <div className="empty-state">
+              <p>No quizzes published for this course yet.</p>
+            </div>
+          ) : (
+            <div className="data-table-wrapper">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Quiz</th>
+                    <th>Attempts Taken</th>
+                    <th>Policy</th>
+                    <th>Final Score</th>
+                    <th>Percentage</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {studentGrades.items.map((item) => (
+                    <tr key={item.quizId}>
+                      <td>
+                        <strong>{item.quizTitle}</strong>
+                      </td>
+                      <td>{item.attemptsTaken}</td>
+                      <td>{item.gradingMethod}</td>
+                      <td>
+                        {item.finalScore !== null
+                          ? `${item.finalScore} / ${item.totalMarks}`
+                          : "Pending"}
+                      </td>
+                      <td>
+                        {item.percentage !== null ? `${item.percentage}%` : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
 
-                      <input
-                        type="number"
-                        min={1}
-                        className="form-control marks-input"
-                        value={q.marks}
-                        onChange={(e) =>
-                          handleQuestionChange(qIdx, {
-                            marks: Math.max(1, Number(e.target.value) || 1),
-                          })
-                        }
-                        aria-label="Question marks"
-                      />
+      {/* Quizzes List (Doctor or Student) */}
+      {((canManage && doctorView === "quizzes") ||
+        (!canManage && studentView === "quizzes")) && (
+        <Card
+          title="Course Quizzes & Assessments"
+          subtitle={
+            canManage
+              ? "Build quizzes from the Question Bank, preview, grade essays, and analyze results."
+              : "Review quiz instructions, availability, attempt limits, and start assessments."
+          }
+          actions={
+            canManage ? (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setEditingQuiz(null);
+                  setBuilderOpen(true);
+                }}
+              >
+                <AppIcon name="plus" size={15} /> Create Quiz
+              </Button>
+            ) : undefined
+          }
+        >
+          {loading ? (
+            <LoadingSpinner message="Loading quizzes..." />
+          ) : error ? (
+            <div className="alert alert-error">{error}</div>
+          ) : quizzes.length === 0 ? (
+            <div className="empty-state">
+              <p>
+                {canManage
+                  ? "No quizzes created yet. Click Create Quiz to get started."
+                  : "No quizzes have been published for this course yet."}
+              </p>
+            </div>
+          ) : (
+            <div className="quiz-list">
+              {quizzes.map((quiz) => {
+                const now = nowMs;
+                const opensAt = new Date(quiz.startDate).getTime();
+                const closesAt = new Date(quiz.endDate).getTime();
+                const inWindow =
+                  quiz.status === "PUBLISHED" &&
+                  now >= opensAt &&
+                  now <= closesAt;
+                const canStartOrResume =
+                  Boolean(quiz.activeAttemptId) ||
+                  (inWindow &&
+                    (quiz.attemptsRemaining === null ||
+                      quiz.attemptsRemaining === undefined ||
+                      quiz.attemptsRemaining > 0));
 
-                      {questions.length > 1 && (
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          onClick={() =>
-                            setQuestions((prev) =>
-                              prev.filter((_, i) => i !== qIdx)
-                            )
-                          }
+                const qCount =
+                  quiz.questionCount ?? quiz.questions?.length ?? 0;
+
+                return (
+                  <div key={quiz.id} className="quiz-item">
+                    <div className="quiz-item-main">
+                      <div className="quiz-item-badges">
+                        <span
+                          className={`badge ${
+                            quiz.status === "PUBLISHED"
+                              ? "badge-success"
+                              : quiz.status === "CLOSED"
+                                ? "badge-danger"
+                                : "badge-warning"
+                          }`}
                         >
-                          Remove
-                        </Button>
+                          {quiz.status}
+                        </span>
+                        <span className="badge badge-code">
+                          {quiz.durationMinutes} min
+                        </span>
+                        <span className="badge badge-neutral">
+                          {qCount} {qCount === 1 ? "question" : "questions"} ·{" "}
+                          {quiz.totalMarks} marks
+                        </span>
+                        <span className="badge badge-neutral">
+                          {quiz.maxAttempts === 0
+                            ? "Unlimited attempts"
+                            : `${quiz.maxAttempts} max attempt(s)`}
+                        </span>
+                        <span className="badge badge-neutral">
+                          Policy: {quiz.gradingMethod}
+                        </span>
+                        {canManage && quiz.attemptCount !== undefined && (
+                          <span className="badge badge-neutral">
+                            {quiz.attemptCount} student attempt(s)
+                          </span>
+                        )}
+                      </div>
+
+                      <h4 className="quiz-item-title">{quiz.title}</h4>
+                      {quiz.description && (
+                        <p className="quiz-item-desc">{quiz.description}</p>
+                      )}
+                      {quiz.instructions && (
+                        <p className="quiz-item-instructions">
+                          Instructions: {quiz.instructions}
+                        </p>
+                      )}
+                      <div className="quiz-item-dates">
+                        Opens: {new Date(quiz.startDate).toLocaleString()} ·
+                        Closes: {new Date(quiz.endDate).toLocaleString()}
+                      </div>
+
+                      {/* Student attempt history */}
+                      {!canManage && quiz.attempts && quiz.attempts.length > 0 && (
+                        <div className="student-attempts-strip">
+                          {quiz.attempts.map((att) => (
+                            <div key={att.id} className="student-attempt-chip">
+                              <span>
+                                Attempt #{att.attemptNumber}:{" "}
+                                <strong>
+                                  {att.status === "IN_PROGRESS"
+                                    ? "In Progress"
+                                    : att.score !== null
+                                      ? `${att.score}/${att.maxScore} (${att.percentage ?? 0}%)`
+                                      : att.status}
+                                </strong>
+                              </span>
+                              {att.canViewReview && (
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() =>
+                                    navigate(`/attempts/${att.id}/review`)
+                                  }
+                                >
+                                  Review
+                                </Button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="quiz-item-actions">
+                      {canManage ? (
+                        <div className="doctor-quiz-actions">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              setEditingQuiz(quiz);
+                              setBuilderOpen(true);
+                            }}
+                          >
+                            <AppIcon name="edit" size={14} /> Edit
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={startingQuizId === quiz.id}
+                            onClick={() => handlePreviewQuiz(quiz.id)}
+                          >
+                            <AppIcon name="eye" size={14} /> Preview
+                          </Button>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => setReportQuiz(quiz)}
+                          >
+                            <AppIcon name="chart" size={14} /> Reports &amp; Grading
+                          </Button>
+                          {quiz.status === "DRAFT" && (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() =>
+                                handleStatusChange(quiz.id, "PUBLISHED")
+                              }
+                            >
+                              Publish
+                            </Button>
+                          )}
+                          {quiz.status === "PUBLISHED" && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() =>
+                                handleStatusChange(quiz.id, "CLOSED")
+                              }
+                            >
+                              Close
+                            </Button>
+                          )}
+                          {quiz.status === "CLOSED" && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() =>
+                                handleStatusChange(quiz.id, "PUBLISHED")
+                              }
+                            >
+                              Reopen
+                            </Button>
+                          )}
+                          {confirmDeleteId === quiz.id ? (
+                            <>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                onClick={() => handleDeleteQuiz(quiz.id)}
+                              >
+                                Confirm Delete
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => setConfirmDeleteId(null)}
+                              >
+                                Cancel
+                              </Button>
+                            </>
+                          ) : (
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              onClick={() => setConfirmDeleteId(quiz.id)}
+                            >
+                              <AppIcon name="trash" size={14} />
+                            </Button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="student-quiz-actions">
+                          {quiz.aggregatedScore !== null &&
+                            quiz.aggregatedScore !== undefined && (
+                              <span className="badge badge-success">
+                                Grade: {quiz.aggregatedScore} / {quiz.totalMarks}
+                              </span>
+                            )}
+                          {canStartOrResume ? (
+                            <Button
+                              variant="primary"
+                              disabled={startingQuizId === quiz.id}
+                              onClick={() => handleStartOrResume(quiz)}
+                            >
+                              {startingQuizId === quiz.id
+                                ? "Starting..."
+                                : quiz.activeAttemptId
+                                  ? "Resume Attempt"
+                                  : (quiz.completedAttemptsCount ?? 0) > 0
+                                    ? "Retake Quiz"
+                                    : "Start Quiz"}
+                            </Button>
+                          ) : (
+                            <span className="badge badge-neutral">
+                              {now < opensAt
+                                ? "Not Open Yet"
+                                : now > closesAt || quiz.status === "CLOSED"
+                                  ? "Closed"
+                                  : "Attempts Exhausted"}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
-
-                  <input
-                    type="text"
-                    className="form-control"
-                    placeholder="Enter question text..."
-                    value={q.questionText}
-                    onChange={(e) =>
-                      handleQuestionChange(qIdx, {
-                        questionText: e.target.value,
-                      })
-                    }
-                  />
-
-                  <div className="builder-options">
-                    {q.options.map((opt, oIdx) => (
-                      <div key={oIdx} className="builder-option-row">
-                        <input
-                          type="radio"
-                          name={`correct-q-${qIdx}`}
-                          checked={opt.isCorrect}
-                          onChange={() => handleMarkCorrect(qIdx, oIdx)}
-                          title="Mark as correct answer"
-                        />
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder={`Option ${oIdx + 1}`}
-                          value={opt.optionText}
-                          disabled={q.questionType === "TRUE_FALSE"}
-                          onChange={(e) =>
-                            handleOptionChange(qIdx, oIdx, e.target.value)
-                          }
-                        />
-                      </div>
-                    ))}
-
-                    {q.questionType === "MCQ" && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleAddOption(qIdx)}
-                      >
-                        + Add Option
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="builder-footer">
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  setQuestions((prev) => [...prev, createEmptyQuestion()])
-                }
-              >
-                + Add Question
-              </Button>
-              <Button
-                variant="primary"
-                disabled={creating}
-                onClick={handleCreateQuiz}
-              >
-                {creating ? "Publishing..." : "Publish Quiz"}
-              </Button>
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {/* Student Interactive Quiz Taker Modal */}
-      {activeQuiz && (
-        <Modal
-          size="lg"
-          title={activeQuiz.title}
-          isOpen={Boolean(activeQuiz)}
-          onClose={() => setActiveQuiz(null)}
-        >
-          {submitResult ? (
-            <div className="quiz-result-box">
-              <span className="badge badge-success badge-pill">
-                Submitted &amp; Auto-Graded
-              </span>
-              <h3 className="quiz-result-score">
-                {submitResult.score} / {submitResult.totalMarks} (
-                {submitResult.percentage}%)
-              </h3>
-              <p>
-                You answered <strong>{submitResult.correctCount}</strong> out of{" "}
-                <strong>{submitResult.totalQuestions}</strong> questions
-                correctly.
-              </p>
-              <Button variant="primary" onClick={() => setActiveQuiz(null)}>
-                Done
-              </Button>
-            </div>
-          ) : (
-            <div className="quiz-taker">
-              <div className="quiz-taker-bar">
-                <span>
-                  Answered {Object.keys(answers).length} /{" "}
-                  {activeQuiz.questions.length}
-                </span>
-                <span className="badge badge-brass">
-                  Time left: {formatSeconds(remainingSeconds)}
-                </span>
-              </div>
-
-              {attemptError && (
-                <div className="alert alert-error">{attemptError}</div>
-              )}
-
-              <div className="quiz-taker-questions">
-                {activeQuiz.questions.map((q, idx) => (
-                  <div key={q.id} className="taker-question-card">
-                    <div className="taker-question-head">
-                      <strong>
-                        {idx + 1}. {q.questionText}
-                      </strong>
-                      <span className="badge badge-neutral">{q.marks} pts</span>
-                    </div>
-
-                    <div className="taker-options">
-                      {q.options.map((opt) => (
-                        <label key={opt.id} className="taker-option-label">
-                          <input
-                            type="radio"
-                            name={`q-${q.id}`}
-                            checked={answers[q.id] === opt.id}
-                            onChange={() =>
-                              setAnswers((prev) => ({
-                                ...prev,
-                                [q.id]: opt.id,
-                              }))
-                            }
-                          />
-                          <span>{opt.optionText}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="form-actions">
-                <Button
-                  variant="secondary"
-                  onClick={() => setActiveQuiz(null)}
-                  disabled={submitting}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="primary"
-                  onClick={handleSubmitAttempt}
-                  disabled={submitting}
-                >
-                  {submitting ? "Submitting..." : "Submit Quiz"}
-                </Button>
-              </div>
+                );
+              })}
             </div>
           )}
-        </Modal>
+        </Card>
+      )}
+
+      {canManage && (
+        <QuizBuilderModal
+          courseId={courseId}
+          isOpen={builderOpen}
+          editingQuiz={editingQuiz}
+          onClose={() => {
+            setBuilderOpen(false);
+            setEditingQuiz(null);
+          }}
+          onSaved={(savedQuiz, isNew) => {
+            setQuizzes((prev) =>
+              isNew
+                ? [savedQuiz, ...prev]
+                : prev.map((q) => (q.id === savedQuiz.id ? savedQuiz : q))
+            );
+          }}
+        />
       )}
     </div>
   );

@@ -14,6 +14,7 @@ import enrollmentRoutes from "./src/routes/enrollment.routes.js";
 import doctorRoutes from "./src/routes/doctor.routes.js";
 import semesterRoutes from "./src/routes/semester.routes.js";
 import quizRoutes from "./src/routes/quiz.routes.js";
+import questionBankRoutes from "./src/routes/questionBank.routes.js";
 import authRoutes from "./src/routes/auth.routes.js";
 import userRoutes from "./src/routes/user.routes.js";
 import errorHandler from "./src/middleware/errorHandler.js";
@@ -116,6 +117,7 @@ app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api", doctorRoutes);
 app.use("/api/semesters", semesterRoutes);
 app.use("/api", quizRoutes);
+app.use("/api", questionBankRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api", assignmentRoutes);
 // 1. Create an announcement (course-specific or system-wide)
