@@ -12,8 +12,11 @@ import {
   enrollInCourse,
   getApiErrorMessage,
   getMyCourses,
+  getMyWaitlist,
+  joinWaitlist,
+  leaveWaitlist,
 } from "../services/enrollmentService";
-import type { Course, EnrolledCourse, Semester } from "../types/course";
+import type { Course, Semester } from "../types/course";
 import "./AvailableCoursesPage.css";
 
 export function AvailableCoursesPage() {
@@ -24,6 +27,7 @@ export function AvailableCoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [enrolledMap, setEnrolledMap] = useState<Record<number, number>>({});
+  const [waitlistMap, setWaitlistMap] = useState<Record<number, number>>({});
 
   const [search, setSearch] = useState("");
   const [selectedSemester, setSelectedSemester] = useState("");
@@ -46,22 +50,38 @@ export function AvailableCoursesPage() {
   const loadMyEnrollments = useCallback(async () => {
     if (!isStudent) {
       setEnrolledMap({});
+      setWaitlistMap({});
       return;
     }
     try {
-      const myCourses: EnrolledCourse[] = await getMyCourses();
+      const [myCourses, myWaitlist] = await Promise.all([
+        getMyCourses(),
+        getMyWaitlist(),
+      ]);
       const map: Record<number, number> = {};
       for (const item of myCourses) {
         map[item.id] = item.enrollmentId;
       }
       setEnrolledMap(map);
+
+      const wMap: Record<number, number> = {};
+      for (const w of myWaitlist) {
+        wMap[w.courseId] = w.position;
+      }
+      setWaitlistMap(wMap);
     } catch (err) {
       console.error("Failed to load student enrollments:", err);
     }
   }, [isStudent]);
 
   useEffect(() => {
-    loadMyEnrollments();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) loadMyEnrollments();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadMyEnrollments]);
 
   useEffect(() => {
@@ -169,6 +189,64 @@ export function AvailableCoursesPage() {
     }
   };
 
+  const handleJoinWaitlist = async (courseId: number) => {
+    setFeedback(null);
+    setActionCourseId(courseId);
+    try {
+      const res = await joinWaitlist(courseId);
+      setWaitlistMap((prev) => ({
+        ...prev,
+        [courseId]: res.data.position,
+      }));
+      setCourses((prev) =>
+        prev.map((c) =>
+          c.id === courseId
+            ? { ...c, waitlistCount: (c.waitlistCount ?? 0) + 1 }
+            : c
+        )
+      );
+      setFeedback({ type: "success", text: res.message });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: getApiErrorMessage(err, "Failed to join waitlist"),
+      });
+    } finally {
+      setActionCourseId(null);
+    }
+  };
+
+  const handleLeaveWaitlist = async (courseId: number) => {
+    setFeedback(null);
+    setActionCourseId(courseId);
+    try {
+      const res = await leaveWaitlist(courseId);
+      setWaitlistMap((prev) => {
+        const next = { ...prev };
+        delete next[courseId];
+        return next;
+      });
+      setCourses((prev) =>
+        prev.map((c) =>
+          c.id === courseId
+            ? {
+                ...c,
+                waitlistCount: Math.max(0, (c.waitlistCount ?? 1) - 1),
+              }
+            : c
+        )
+      );
+      setFeedback({ type: "success", text: res.message });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: getApiErrorMessage(err, "Failed to leave waitlist"),
+      });
+    } finally {
+      setActionCourseId(null);
+    }
+  };
+
   const content = (
     <div className="page-container">
       <header className="page-header">
@@ -268,9 +346,13 @@ export function AvailableCoursesPage() {
                 showActions
                 isAuthenticatedStudent={isStudent}
                 isEnrolled={Boolean(enrolledMap[course.id])}
+                isWaitlisted={Boolean(waitlistMap[course.id])}
+                waitlistPosition={waitlistMap[course.id]}
                 isActionLoading={actionCourseId === course.id}
                 onEnroll={handleEnroll}
                 onDrop={handleDrop}
+                onJoinWaitlist={handleJoinWaitlist}
+                onLeaveWaitlist={handleLeaveWaitlist}
               />
             ))}
         </section>

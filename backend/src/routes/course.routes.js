@@ -7,6 +7,7 @@
 
 import express from "express";
 import courseController from "../controllers/course.controller.js";
+import * as enrollmentController from "../controllers/enrollment.controller.js";
 import {
   authenticateToken,
   authorizeRole,
@@ -33,6 +34,22 @@ router.get("/", courseController.getCourses);
 
 // GET /api/courses/:id — requires authentication and enrollment/assignment
 router.get("/:id", authenticateToken, courseController.getCourseById);
+
+// POST /api/courses/:id/waitlist — Student joins waitlist when course is full
+router.post(
+  "/:id/waitlist",
+  authenticateToken,
+  authorizeRole("STUDENT"),
+  enrollmentController.joinWaitlist
+);
+
+// DELETE /api/courses/:id/waitlist — Student leaves waitlist
+router.delete(
+  "/:id/waitlist",
+  authenticateToken,
+  authorizeRole("STUDENT"),
+  enrollmentController.leaveWaitlist
+);
 
 // POST /api/courses — Admin creates a course
 router.post(
