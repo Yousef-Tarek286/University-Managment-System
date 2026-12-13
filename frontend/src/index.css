@@ -403,6 +403,12 @@ textarea.form-control {
   color: var(--status-info-text);
 }
 
+.alert-warning {
+  background-color: var(--status-warning-bg);
+  border-color: var(--status-warning-border);
+  color: var(--status-warning-text);
+}
+
 /* Shared Data Tables */
 .data-table-wrapper {
   width: 100%;
@@ -429,9 +435,9 @@ textarea.form-control {
 .data-table th {
   background-color: var(--bg-subtle);
   color: var(--ink-muted);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.015em;
   white-space: nowrap;
 }
 

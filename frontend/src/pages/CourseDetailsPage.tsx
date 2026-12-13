@@ -77,10 +77,17 @@ function CourseDetailsPage() {
   const [rosterError, setRosterError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     if (!Number.isInteger(courseId) || courseId <= 0) {
-      setCourseError("Invalid course ID.");
-      setCourseLoading(false);
-      return;
+      Promise.resolve().then(() => {
+        if (!cancelled) {
+          setCourseError("Invalid course ID.");
+          setCourseLoading(false);
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
     }
 
     const fetchCourse = async () => {
@@ -88,18 +95,22 @@ function CourseDetailsPage() {
         setCourseLoading(true);
         setCourseError(null);
         const data = await getCourseById(courseId);
-        setCourse(data);
+        if (!cancelled) setCourse(data);
       } catch (err) {
+        if (cancelled) return;
         const message = axios.isAxiosError(err)
           ? err.response?.data?.message || "Failed to load course details."
           : "Failed to load course details.";
         setCourseError(message);
       } finally {
-        setCourseLoading(false);
+        if (!cancelled) setCourseLoading(false);
       }
     };
 
     fetchCourse();
+    return () => {
+      cancelled = true;
+    };
   }, [courseId]);
 
   useEffect(() => {
@@ -247,10 +258,19 @@ function CourseDetailsPage() {
                     <span>Back to courses</span>
                   </Link>
                   <span className="badge badge-code">{course.courseCode}</span>
+                  {(course.sessionType || course.sectionNumber) && (
+                    <span className="badge badge-brass">
+                      {course.sessionType || "Lecture"}
+                      {course.sectionNumber ? ` #${course.sectionNumber}` : ""}
+                    </span>
+                  )}
                   {course.semester && (
                     <span className="badge badge-neutral">
                       {course.semester.name}
                     </span>
+                  )}
+                  {course.room && (
+                    <span className="badge badge-neutral">{course.room}</span>
                   )}
                 </div>
 
@@ -341,7 +361,7 @@ function CourseDetailsPage() {
                     className={`segmented-tab ${activeTab === "assignments" ? "active" : ""}`}
                     onClick={() => setActiveTab("assignments")}
                   >
-                    <AppIcon name="book" size={16} />
+                    <AppIcon name="edit" size={16} />
                     Assignments
                   </button>
                 )}

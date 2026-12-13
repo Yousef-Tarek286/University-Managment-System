@@ -67,8 +67,15 @@ export function CourseCard({
     .filter(Boolean)
     .join(" · ");
 
+  const sessionTypeLower = (course.sessionType || "Lecture").toLowerCase();
+  const cardModifier = sessionTypeLower.includes("lab")
+    ? "course-card--lab"
+    : sessionTypeLower.includes("tut")
+      ? "course-card--tutorial"
+      : "";
+
   return (
-    <article className="course-card">
+    <article className={`course-card ${cardModifier}`.trim()}>
       <div className="course-card-top">
         <div className="course-badges">
           <span className="badge badge-code">{course.courseCode}</span>
@@ -106,16 +113,12 @@ export function CourseCard({
       </div>
 
       <div className="course-instructor">
-        <div
-          className="instructor-avatar"
-          aria-hidden="true"
-          style={{ overflow: "hidden" }}
-        >
+        <div className="instructor-avatar" aria-hidden="true">
           {course.doctor?.avatarUrl ? (
             <img
               src={course.doctor.avatarUrl}
               alt={doctorName}
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+              className="instructor-avatar-img"
             />
           ) : course.doctor ? (
             getInitials(doctorName)
@@ -208,10 +211,10 @@ export function CourseCard({
               {isActionLoading
                 ? "Enrolling..."
                 : isFull
-                  ? "Course Full"
+                  ? "Course full"
                   : !isRegistrationOpen
-                    ? "Registration Closed"
-                    : "Enroll Now"}
+                    ? "Registration closed"
+                    : "Enroll now"}
             </button>
           )}
         </div>

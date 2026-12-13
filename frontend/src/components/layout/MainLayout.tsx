@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/useTheme";
@@ -63,8 +63,9 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
   const location = useLocation();
   const { user, logout } = useAuth();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(
-    (user as any)?.avatarUrl || null
+    (user as { avatarUrl?: string | null } | null)?.avatarUrl || null
   );
+  const notifRef = useRef<HTMLDivElement | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
 
   useEffect(() => {
@@ -84,26 +85,43 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
     window.addEventListener("user-updated", loadAvatar);
     return () => window.removeEventListener("user-updated", loadAvatar);
   }, [user?.id]);
+
   const [notifications, setNotifications] = useState<
-    { id: number; title: string; message: string; isRead: boolean }[]
+    { id: number; title: string; message: string; isRead: boolean; createdAt?: string }[]
   >([]);
 
   useEffect(() => {
     const uid = user?.id || 1;
-    fetch(`http://localhost:3000/api/notifications?userId=${uid}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data)) setNotifications(data);
+    api
+      .get(`/notifications?userId=${uid}`)
+      .then((res) => {
+        if (Array.isArray(res.data)) setNotifications(res.data);
       })
       .catch(() => {});
   }, [user?.id]);
 
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNotifOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [notifOpen]);
+
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   const markAsRead = async (id: number) => {
-    await fetch(`http://localhost:3000/api/notifications/${id}/read`, {
-      method: "PATCH",
-    });
+    await api.patch(`/notifications/${id}/read`);
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
     );
@@ -111,9 +129,7 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
 
   const markAllAsRead = async () => {
     const uid = user?.id || 1;
-    await fetch(`http://localhost:3000/api/notifications/read-all?userId=${uid}`, {
-      method: "PATCH",
-    });
+    await api.patch(`/notifications/read-all?userId=${uid}`);
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
   };
 
@@ -148,28 +164,16 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
         </div>
 
         <div className="user-info">
-          <div className="notif-wrapper">
+          <div className="notif-wrapper" ref={notifRef}>
             <button
               type="button"
               className="icon-btn notif-btn"
               onClick={() => setNotifOpen((prev) => !prev)}
               aria-label="Notifications"
+              aria-expanded={notifOpen}
               title="Notifications"
             >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-              </svg>
+              <AppIcon name="bell" size={18} />
               {unreadCount > 0 && (
                 <span className="notif-badge">{unreadCount}</span>
               )}
@@ -228,12 +232,12 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
             onClick={() => navigate("/profile")}
             title="View Profile"
           >
-            <span className="user-avatar" style={{ overflow: "hidden" }}>
+            <span className="user-avatar">
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
                   alt={username}
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  className="user-avatar-img"
                 />
               ) : (
                 username.charAt(0).toUpperCase()
@@ -250,6 +254,13 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
       </header>
 
       <div className="layout-body">
+        {sidebarOpen && (
+          <div
+            className="sidebar-backdrop"
+            onClick={() => setSidebarOpen(false)}
+            aria-hidden="true"
+          />
+        )}
         <aside className={`sidebar ${sidebarOpen ? "open" : "collapsed"}`}>
           <div className="sidebar-section-label">{ROLE_LABELS[role]}</div>
 
@@ -261,7 +272,12 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
                   type="button"
                   key={item.path}
                   className={`nav-link ${isActive ? "active" : ""}`}
-                  onClick={() => navigate(item.path)}
+                  onClick={() => {
+                    navigate(item.path);
+                    if (window.innerWidth <= 820) {
+                      setSidebarOpen(false);
+                    }
+                  }}
                 >
                   <AppIcon name={item.icon} size={17} className="nav-icon" />
                   <span>{item.label}</span>
