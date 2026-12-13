@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import MainLayout from "../components/layout/MainLayout";
+import Card from "../components/layout/common/Card";
+import Button from "../components/layout/common/Button";
 import AnnouncementFeed from "../components/announcements/AnnouncementFeed";
 import LoadingSpinner from "../components/layout/common/LoadingSpinner";
 import { useAuth } from "../context/AuthContext";
-import { getMyCourses } from "../services/enrollmentService";
-import type { EnrolledCourse } from "../types/course";
+import { getMyCourses, getMyGrades } from "../services/enrollmentService";
+import type { EnrolledCourse, StudentGradesOverview } from "../types/course";
 import "./Dashboard.css";
 
 function StudentDashboard() {
@@ -13,16 +15,21 @@ function StudentDashboard() {
   const username = user?.fullName || "Student";
 
   const [courses, setCourses] = useState<EnrolledCourse[]>([]);
+  const [grades, setGrades] = useState<StudentGradesOverview | null>(null);
+  const [expandedCourseId, setExpandedCourseId] = useState<number | null>(null);
   const [loadingCourses, setLoadingCourses] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    getMyCourses()
-      .then((data) => {
-        if (!cancelled) setCourses(data);
-      })
-      .catch((err) => {
-        console.error("Failed to load student summary:", err);
+    Promise.all([
+      getMyCourses().catch(() => []),
+      getMyGrades().catch(() => null),
+    ])
+      .then(([coursesData, gradesData]) => {
+        if (!cancelled) {
+          setCourses(coursesData);
+          setGrades(gradesData);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingCourses(false);
@@ -75,13 +82,142 @@ function StudentDashboard() {
           </div>
 
           <div className="metric-card">
-            <span className="metric-label">Quizzes &amp; assessments</span>
-            <span className="metric-value accent-brass">Active</span>
+            <span className="metric-label">Overall grade average</span>
+            <span className="metric-value accent-brass">
+              {loadingCourses
+                ? "—"
+                : grades?.overallAverage !== null &&
+                    grades?.overallAverage !== undefined
+                  ? `${grades.overallAverage}%`
+                  : "—"}
+            </span>
             <p className="metric-note">
-              Open any enrolled course to take quizzes &amp; review grades
+              {grades && grades.gradedCoursesCount > 0
+                ? `Quizzes & assignments across ${grades.gradedCoursesCount} graded ${
+                    grades.gradedCoursesCount === 1 ? "course" : "courses"
+                  }`
+                : "Complete quizzes or assignments to see your average"}
             </p>
           </div>
         </section>
+
+        {grades && grades.courses.length > 0 && (
+          <Card
+            title="Course Grades Summary"
+            subtitle="Aggregated quiz and assignment scores across your enrolled courses."
+          >
+            <div className="data-table-wrapper">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Course</th>
+                    <th>Quizzes</th>
+                    <th>Assignments</th>
+                    <th>Score</th>
+                    <th>Average</th>
+                    <th>Grade</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {grades.courses.map((item) => {
+                    const hasDetails =
+                      Array.isArray(item.assessments) &&
+                      item.assessments.length > 0;
+                    const isExpanded = expandedCourseId === item.courseId;
+
+                    return (
+                      <Fragment key={item.courseId}>
+                        <tr>
+                          <td>
+                            <Link to={`/courses/${item.courseId}`}>
+                              <strong>{item.courseCode}</strong> —{" "}
+                              {item.courseName}
+                            </Link>
+                          </td>
+                          <td>
+                            {item.quizzesAttempted} / {item.totalQuizzes}
+                          </td>
+                          <td>
+                            {item.assignmentsGraded} / {item.totalAssignments}
+                          </td>
+                          <td>
+                            {item.possibleMarks > 0
+                              ? `${item.earnedMarks} / ${item.possibleMarks}`
+                              : "—"}
+                          </td>
+                          <td>
+                            {item.percentage !== null
+                              ? `${item.percentage}%`
+                              : "—"}
+                          </td>
+                          <td>
+                            <span
+                              className={`badge badge-pill ${
+                                item.percentage !== null &&
+                                item.percentage >= 70
+                                  ? "badge-success"
+                                  : item.percentage !== null
+                                    ? "badge-warning"
+                                    : "badge-neutral"
+                              }`}
+                            >
+                              {item.letterGrade}
+                            </span>
+                          </td>
+                          <td>
+                            {hasDetails ? (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() =>
+                                  setExpandedCourseId(
+                                    isExpanded ? null : item.courseId
+                                  )
+                                }
+                              >
+                                {isExpanded ? "Hide" : "Breakdown"}
+                              </Button>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                        </tr>
+                        {isExpanded && item.assessments && (
+                          <tr>
+                            <td colSpan={7}>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  flexWrap: "wrap",
+                                  gap: "8px",
+                                  padding: "6px 4px",
+                                }}
+                              >
+                                {item.assessments.map((a) => (
+                                  <span
+                                    key={`${a.type}-${a.id}`}
+                                    className="badge badge-neutral"
+                                  >
+                                    {a.type === "QUIZ" ? "Quiz" : "Assignment"}:{" "}
+                                    {a.title} — {a.earned}/{a.possible}
+                                    {a.percentage !== null
+                                      ? ` (${a.percentage}%)`
+                                      : ""}
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
 
         <div className="dashboard-split">
           <section className="dashboard-section">

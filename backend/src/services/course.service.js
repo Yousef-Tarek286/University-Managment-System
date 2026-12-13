@@ -63,35 +63,46 @@ const getAvailableCourses = async ({ search, semesterId, includeArchived } = {})
     ];
   }
 
-  const courses = await prisma.course.findMany({
-    where,
-    include: {
-      doctor: {
-        select: {
-          id: true,
-          fullName: true,
-          email: true,
-          avatarUrl: true,
+  const [courses, waitlistCounts] = await Promise.all([
+    prisma.course.findMany({
+      where,
+      include: {
+        doctor: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            avatarUrl: true,
+          },
         },
-      },
-      semester: {
-        select: {
-          id: true,
-          name: true,
-          isActive: true,
-          registrationOpen: true,
+        semester: {
+          select: {
+            id: true,
+            name: true,
+            isActive: true,
+            registrationOpen: true,
+          },
         },
-      },
-      _count: {
-        select: {
-          enrollments: {
-            where: { status: "ENROLLED" },
+        _count: {
+          select: {
+            enrollments: {
+              where: { status: "ENROLLED" },
+            },
           },
         },
       },
-    },
-    orderBy: { courseCode: "asc" },
-  });
+      orderBy: { courseCode: "asc" },
+    }),
+    prisma.enrollment.groupBy({
+      by: ["courseId"],
+      where: { status: "WAITLISTED" },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const waitlistByCourse = new Map(
+    waitlistCounts.map((row) => [row.courseId, row._count._all])
+  );
 
   return courses.map((course) => ({
     id: course.id,
@@ -100,6 +111,7 @@ const getAvailableCourses = async ({ search, semesterId, includeArchived } = {})
     description: course.description,
     capacity: course.capacity,
     enrolledCount: course._count.enrollments,
+    waitlistCount: waitlistByCourse.get(course.id) ?? 0,
     remainingSeats: Math.max(
       0,
       course.capacity - course._count.enrollments

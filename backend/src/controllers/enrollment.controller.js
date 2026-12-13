@@ -62,4 +62,86 @@ const dropCourse = async (req, res, next) => {
   }
 };
 
-export { register, getMyCourses, dropCourse };
+/**
+ * POST /api/courses/:id/waitlist
+ */
+const joinWaitlist = async (req, res, next) => {
+  try {
+    const result = await enrollmentService.joinWaitlist({
+      studentId: req.user.id,
+      courseId: req.params.id,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: `Added to waitlist (#${result.position}) for ${result.courseCode}`,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * DELETE /api/courses/:id/waitlist
+ */
+const leaveWaitlist = async (req, res, next) => {
+  try {
+    const result = await enrollmentService.leaveWaitlist({
+      studentId: req.user.id,
+      courseId: req.params.id,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `Removed from waitlist for ${result.courseCode}`,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/enrollments/waitlist
+ */
+const getMyWaitlist = async (req, res, next) => {
+  try {
+    const waitlist = await enrollmentService.getMyWaitlist(req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Waitlist retrieved successfully",
+      data: waitlist,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/enrollments/grades
+ */
+const getMyGrades = async (req, res, next) => {
+  try {
+    const grades = await enrollmentService.getMyGrades(req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Grades retrieved successfully",
+      data: grades,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export {
+  register,
+  getMyCourses,
+  dropCourse,
+  joinWaitlist,
+  leaveWaitlist,
+  getMyWaitlist,
+  getMyGrades,
+};
