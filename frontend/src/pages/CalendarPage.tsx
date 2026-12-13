@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import MainLayout from "../components/layout/MainLayout";
 import Card from "../components/layout/common/Card";
+import LoadingSpinner from "../components/layout/common/LoadingSpinner";
 import { formatTimeSlotLabel } from "../utils/schedule";
 import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
@@ -44,6 +45,23 @@ const DAYS = [
   { short: "Wed", label: "Wednesday" },
   { short: "Thu", label: "Thursday" },
 ];
+
+const EVENT_FILTERS: Array<{
+  key: "ALL" | "SEMESTER" | "ASSIGNMENT" | "QUIZ";
+  label: string;
+}> = [
+  { key: "ALL", label: "All events" },
+  { key: "SEMESTER", label: "Semesters" },
+  { key: "ASSIGNMENT", label: "Assignments" },
+  { key: "QUIZ", label: "Quizzes" },
+];
+
+function getSessionModifier(sessionType?: string): string {
+  const lower = (sessionType || "lecture").toLowerCase();
+  if (lower.includes("lab")) return "session-lab";
+  if (lower.includes("tut")) return "session-tutorial";
+  return "session-lecture";
+}
 
 function CalendarPage() {
   const { user } = useAuth();
@@ -149,192 +167,216 @@ function CalendarPage() {
       role={(user?.role as "STUDENT" | "DOCTOR" | "ADMIN") || "STUDENT"}
       username={user?.fullName || "User"}
     >
-      <div className="calendar-header">
-        <h1>Academic Calendar &amp; Timetable</h1>
-        <p>Weekly class timetable, upcoming deadlines, and semester milestones.</p>
-      </div>
+      <div className="page-container">
+        <header className="page-header">
+          <div className="page-header-copy">
+            <h1 className="page-title">Academic Calendar &amp; Timetable</h1>
+            <p className="page-subtitle">
+              Your weekly class schedule alongside semester dates, quiz windows,
+              and assignment deadlines.
+            </p>
+          </div>
+          <div className="calendar-legend" aria-label="Session types">
+            <span className="legend-pill session-lecture">Lecture</span>
+            <span className="legend-pill session-lab">Lab</span>
+            <span className="legend-pill session-tutorial">Tutorial</span>
+          </div>
+        </header>
 
-      <Card title="Weekly Timetable">
-        {loading ? (
-          <p>Loading timetable...</p>
-        ) : courses.length === 0 ? (
-          <p>
-            {user?.role === "STUDENT"
-              ? "You are not enrolled in any courses yet. Enroll in a course from the Course Catalog to see it here."
-              : "No courses found in the catalog yet."}
-          </p>
-        ) : (
-          <div className="timetable-wrapper">
-            <table className="timetable">
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  {DAYS.map((day) => (
-                    <th key={day.short}>{day.label}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {timeSlots.map((slotKey) => (
-                  <tr key={slotKey}>
-                    <td className="timetable-time">
-                      {formatRangeLabel(slotKey)}
-                    </td>
-                    {DAYS.map((day) => {
-                      const cellItems = getCellsForSlot(day.short, slotKey);
-                      return (
-                        <td key={day.short} className="timetable-cell">
-                          {cellItems.length > 0 ? (
-                            <div
-                              style={{
-                                display: "flex",
-                                flexDirection: "column",
-                                gap: "6px",
-                              }}
-                            >
-                              {cellItems.map(({ course, room }) => {
-                                const instructorName =
-                                  course.doctor?.fullName || "TBA";
-                                const totalSeats = course.capacity ?? 30;
-                                const seatsLeft =
-                                  course.remainingSeats ??
-                                  Math.max(
-                                    0,
-                                    totalSeats - (course.enrolledCount ?? 0)
+        <Card
+          title="Weekly Class Timetable"
+          subtitle="Click any session block to open its course materials, quizzes, and announcements."
+        >
+          {loading ? (
+            <LoadingSpinner message="Loading timetable..." />
+          ) : courses.length === 0 ? (
+            <div className="empty-state">
+              <p>
+                {user?.role === "STUDENT" ? (
+                  <>
+                    You are not enrolled in any courses yet.{" "}
+                    <Link to="/courses">Browse the Course Catalog</Link> to build
+                    your schedule.
+                  </>
+                ) : (
+                  "No scheduled courses found in the catalog yet."
+                )}
+              </p>
+            </div>
+          ) : (
+            <div className="timetable-wrapper">
+              <table className="timetable">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    {DAYS.map((day) => (
+                      <th key={day.short}>{day.label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {timeSlots.map((slotKey) => (
+                    <tr key={slotKey}>
+                      <td className="timetable-time">
+                        {formatRangeLabel(slotKey)}
+                      </td>
+                      {DAYS.map((day, dayIndex) => {
+                        const cellItems = getCellsForSlot(day.short, slotKey);
+                        const alignRight = dayIndex >= DAYS.length - 2;
+                        return (
+                          <td key={day.short} className="timetable-cell">
+                            {cellItems.length > 0 ? (
+                              <div className="timetable-cell-stack">
+                                {cellItems.map(({ course, room }) => {
+                                  const instructorName =
+                                    course.doctor?.fullName || "TBA";
+                                  const totalSeats = course.capacity ?? 30;
+                                  const seatsLeft =
+                                    course.remainingSeats ??
+                                    Math.max(
+                                      0,
+                                      totalSeats - (course.enrolledCount ?? 0)
+                                    );
+                                  const sessionMod = getSessionModifier(
+                                    course.sessionType
                                   );
 
-                                return (
-                                  <Link
-                                    key={`${course.id}-${day.short}-${slotKey}`}
-                                    to={`/courses/${course.id}`}
-                                    className="timetable-course-chip"
-                                    style={{
-                                      textDecoration: "none",
-                                      color: "inherit",
-                                      cursor: "pointer",
-                                    }}
-                                  >
-                                    <span className="timetable-code">
-                                      {course.courseCode}
-                                      {course.sessionType
-                                        ? ` • ${course.sessionType}`
-                                        : ""}
-                                      {course.sectionNumber
-                                        ? ` #${course.sectionNumber}`
-                                        : ""}
-                                    </span>
-                                    <span className="timetable-name">
-                                      {course.courseName}
-                                    </span>
-                                    {room && (
-                                      <span className="timetable-doc">
-                                        Room: {room}
+                                  return (
+                                    <Link
+                                      key={`${course.id}-${day.short}-${slotKey}`}
+                                      to={`/courses/${course.id}`}
+                                      className={`timetable-course-chip ${sessionMod}`}
+                                    >
+                                      <span className="timetable-code">
+                                        {course.courseCode}
+                                        {course.sectionNumber
+                                          ? ` #${course.sectionNumber}`
+                                          : ""}
                                       </span>
-                                    )}
-                                    {course.doctor?.fullName && (
-                                      <span className="timetable-doc">
-                                        {course.doctor.fullName}
+                                      <span className="timetable-name">
+                                        {course.courseName}
                                       </span>
-                                    )}
-
-                                    <div className="timetable-hover-card">
-                                      <div className="hover-card-header">
-                                        <strong>{course.courseName}</strong>
-                                        <span className="hover-type-pill">
-                                          {course.sessionType || "Lecture"}
-                                          {course.sectionNumber
-                                            ? ` #${course.sectionNumber}`
-                                            : ""}
+                                      {room && (
+                                        <span className="timetable-doc">
+                                          {room}
                                         </span>
-                                      </div>
+                                      )}
 
-                                      <div className="hover-instructor">
-                                        {course.doctor?.avatarUrl ? (
-                                          <img
-                                            src={course.doctor.avatarUrl}
-                                            alt={instructorName}
-                                            className="hover-avatar"
-                                            style={{ objectFit: "cover" }}
-                                          />
-                                        ) : (
-                                          <span className="hover-avatar">
-                                            {instructorName
-                                              .charAt(0)
-                                              .toUpperCase()}
+                                      <div
+                                        className={`timetable-hover-card ${
+                                          alignRight ? "align-right" : ""
+                                        }`}
+                                      >
+                                        <div className="hover-card-header">
+                                          <strong>{course.courseName}</strong>
+                                          <span
+                                            className={`hover-type-pill ${sessionMod}`}
+                                          >
+                                            {course.sessionType || "Lecture"}
+                                            {course.sectionNumber
+                                              ? ` #${course.sectionNumber}`
+                                              : ""}
                                           </span>
-                                        )}
-                                        <span>{instructorName}</span>
+                                        </div>
+
+                                        <div className="hover-instructor">
+                                          {course.doctor?.avatarUrl ? (
+                                            <img
+                                              src={course.doctor.avatarUrl}
+                                              alt={instructorName}
+                                              className="hover-avatar hover-avatar-img"
+                                            />
+                                          ) : (
+                                            <span className="hover-avatar">
+                                              {instructorName
+                                                .charAt(0)
+                                                .toUpperCase()}
+                                            </span>
+                                          )}
+                                          <span>{instructorName}</span>
+                                        </div>
+
+                                        <div className="hover-meta">
+                                          <div>
+                                            <strong>Time:</strong>{" "}
+                                            {formatRangeLabel(slotKey)}
+                                          </div>
+                                          <div>
+                                            <strong>Room:</strong> {room || "TBA"}
+                                          </div>
+                                          <div>
+                                            <strong>Seats:</strong> {seatsLeft} /{" "}
+                                            {totalSeats} available
+                                          </div>
+                                        </div>
                                       </div>
-
-                                      <div className="hover-meta">
-                                        <div>
-                                          <strong>Time:</strong>{" "}
-                                          {formatRangeLabel(slotKey)}
-                                        </div>
-                                        <div>
-                                          <strong>Room:</strong> {room || "TBA"}
-                                        </div>
-                                        <div>
-                                          <strong>Seats:</strong> {seatsLeft} /{" "}
-                                          {totalSeats} available
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </Link>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <span className="timetable-empty">—</span>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      <div className="calendar-filters" style={{ marginTop: "24px" }}>
-        {(["ALL", "SEMESTER", "ASSIGNMENT", "QUIZ"] as const).map((type) => (
-          <button
-            key={type}
-            type="button"
-            className={`calendar-filter-btn ${filter === type ? "active" : ""}`}
-            onClick={() => setFilter(type)}
-          >
-            {type === "ALL" ? "All Events" : type}
-          </button>
-        ))}
-      </div>
-
-      {loading ? (
-        <p>Loading calendar events...</p>
-      ) : filtered.length === 0 ? (
-        <Card title="No Events">
-          <p>No upcoming academic events match this filter.</p>
-        </Card>
-      ) : (
-        <div className="calendar-list">
-          {filtered.map((ev) => (
-            <div key={ev.id} className="calendar-event-card">
-              <div className={`calendar-type-badge ${ev.type.toLowerCase()}`}>
-                {ev.type}
-              </div>
-              <div className="calendar-event-info">
-                <h3>{ev.title}</h3>
-                <p>{ev.course}</p>
-              </div>
-              <div className="calendar-event-date">
-                {new Date(ev.date).toLocaleDateString()}
-              </div>
+                                    </Link>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <span className="timetable-empty">—</span>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ))}
-        </div>
-      )}
+          )}
+        </Card>
+
+        <section className="calendar-events-section">
+          <div className="calendar-events-head">
+            <h2 className="section-heading" style={{ margin: 0 }}>
+              Academic Milestones &amp; Deadlines
+            </h2>
+            <div className="segmented-tabs" role="tablist" aria-label="Filter calendar events">
+              {EVENT_FILTERS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === item.key}
+                  className={`segmented-tab ${filter === item.key ? "active" : ""}`}
+                  onClick={() => setFilter(item.key)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {loading ? (
+            <LoadingSpinner message="Loading calendar events..." />
+          ) : filtered.length === 0 ? (
+            <div className="empty-state">
+              <p>No upcoming academic events match this filter.</p>
+            </div>
+          ) : (
+            <div className="calendar-list">
+              {filtered.map((ev) => (
+                <div key={ev.id} className="calendar-event-card">
+                  <span
+                    className={`calendar-type-badge ${ev.type.toLowerCase()}`}
+                  >
+                    {ev.type.charAt(0) + ev.type.slice(1).toLowerCase()}
+                  </span>
+                  <div className="calendar-event-info">
+                    <h3>{ev.title}</h3>
+                    <p>{ev.course}</p>
+                  </div>
+                  <div className="calendar-event-date">
+                    {new Date(ev.date).toLocaleDateString()}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </MainLayout>
   );
 }
