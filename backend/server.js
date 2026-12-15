@@ -289,6 +289,16 @@ app.patch("/api/users/profile/avatar", authenticateToken, avatarUpload.single("a
 app.patch("/api/users/:id/avatar", authenticateToken, authorizeRole("ADMIN"), avatarUpload.single("avatar"), async (req, res) => {
   try {
     const userId = Number(req.params.id);
+    const targetUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, isActive: true },
+    });
+    if (!targetUser) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    if (!targetUser.isActive) {
+      return res.status(400).json({ error: "Cannot update profile picture of a deactivated account" });
+    }
     let avatarUrl = req.body?.avatarUrl || null;
     if (req.file) {
       avatarUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
@@ -325,6 +335,16 @@ app.delete("/api/users/profile/avatar", authenticateToken, async (req, res) => {
 app.delete("/api/users/:id/avatar", authenticateToken, authorizeRole("ADMIN"), async (req, res) => {
   try {
     const userId = Number(req.params.id);
+    const targetUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, isActive: true },
+    });
+    if (!targetUser) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    if (!targetUser.isActive) {
+      return res.status(400).json({ error: "Cannot modify profile picture of a deactivated account" });
+    }
     const updated = await prisma.user.update({
       where: { id: userId },
       data: { avatarUrl: null },

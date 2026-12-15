@@ -4,6 +4,7 @@ import Card from "../components/layout/common/Card";
 import Button from "../components/layout/common/Button";
 import LoadingSpinner from "../components/layout/common/LoadingSpinner";
 import { useAuth } from "../context/AuthContext";
+import api from "../services/api";
 import {
   getUsers,
   createUser,
@@ -214,7 +215,8 @@ function AdminUsersPage() {
     }
   };
 
-  const activeCount = users.filter((item) => item.isActive).length;
+  const activeUsers = users.filter((item) => item.isActive);
+  const activeCount = activeUsers.length;
   const inactiveCount = users.length - activeCount;
 
   const switchTab = (tab: Tab) => {
@@ -329,14 +331,14 @@ function AdminUsersPage() {
                   </thead>
 
                   <tbody>
-                    {users.length === 0 ? (
+                    {activeUsers.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="empty-users-cell">
-                          No users match the current filter.
+                        <td colSpan={7} className="empty-users-cell">
+                          No active users match the current filter.
                         </td>
                       </tr>
                     ) : (
-                      users.map((item) => (
+                      activeUsers.map((item) => (
                         <tr key={item.id}>
                           <td>
                             <span className="badge badge-code">
@@ -400,24 +402,21 @@ function AdminUsersPage() {
                                       setSuccess("");
                                       const formData = new FormData();
                                       formData.append("avatar", file);
-                                      const res = await fetch(
-                                        `http://localhost:3000/api/users/${item.id}/avatar`,
-                                        {
-                                          method: "PATCH",
-                                          headers: {
-                                            Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                                          },
-                                          body: formData,
-                                        }
-                                      );
-                                      const data = await res.json();
-                                      if (!res.ok) {
-                                        throw new Error(data.error || "Failed to update PFP");
-                                      }
+                                      const res = await api.patch<{
+                                        user?: { avatarUrl?: string | null };
+                                      }>(`/users/${item.id}/avatar`, formData, {
+                                        headers: {
+                                          "Content-Type": "multipart/form-data",
+                                        },
+                                      });
                                       setUsers((prev) =>
                                         prev.map((u) =>
                                           u.id === item.id
-                                            ? { ...u, avatarUrl: data.user?.avatarUrl }
+                                            ? {
+                                                ...u,
+                                                avatarUrl:
+                                                  res.data.user?.avatarUrl ?? null,
+                                              }
                                             : u
                                         )
                                       );
@@ -440,25 +439,15 @@ function AdminUsersPage() {
                                       setUploadingUserId(item.id);
                                       setError("");
                                       setSuccess("");
-                                      const res = await fetch(
-                                        `http://localhost:3000/api/users/${item.id}/avatar`,
-                                        {
-                                          method: "DELETE",
-                                          headers: {
-                                            Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                                          },
-                                        }
+                                      await api.delete(`/users/${item.id}/avatar`);
+                                      setUsers((prev) =>
+                                        prev.map((u) =>
+                                          u.id === item.id
+                                            ? { ...u, avatarUrl: null }
+                                            : u
+                                        )
                                       );
-                                      if (res.ok) {
-                                        setUsers((prev) =>
-                                          prev.map((u) =>
-                                            u.id === item.id
-                                              ? { ...u, avatarUrl: null }
-                                              : u
-                                          )
-                                        );
-                                        setSuccess(`Removed PFP for ${item.fullName}.`);
-                                      }
+                                      setSuccess(`Removed PFP for ${item.fullName}.`);
                                     } catch (err) {
                                       setError(getErrorMessage(err));
                                     } finally {
