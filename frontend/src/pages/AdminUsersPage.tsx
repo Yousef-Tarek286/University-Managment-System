@@ -327,13 +327,14 @@ function AdminUsersPage() {
                       <th>Department</th>
                       <th>Status</th>
                       <th>Profile Picture</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
 
                   <tbody>
                     {activeUsers.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="empty-users-cell">
+                        <td colSpan={8} className="empty-users-cell">
                           No active users match the current filter.
                         </td>
                       </tr>
@@ -459,6 +460,26 @@ function AdminUsersPage() {
                                 </Button>
                               )}
                             </div>
+                          </td>
+                          <td>
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              disabled={item.id === currentUser?.id}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    `Remove ${item.fullName} from the active directory?`
+                                  )
+                                ) {
+                                  handleStatusChange(item);
+                                }
+                              }}
+                            >
+                              {item.id === currentUser?.id
+                                ? "Current User"
+                                : "Remove"}
+                            </Button>
                           </td>
                         </tr>
                       ))
