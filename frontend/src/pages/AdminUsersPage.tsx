@@ -388,7 +388,11 @@ function AdminUsersPage() {
                                   opacity: uploadingUserId === item.id ? 0.6 : 1,
                                 }}
                               >
-                                {uploadingUserId === item.id ? "Uploading..." : "Set PFP"}
+                                  {uploadingUserId === item.id
+                                    ? "Uploading..."
+                                    : (item as { avatarUrl?: string | null }).avatarUrl
+                                      ? "Change PFP"
+                                      : "Set PFP"}
                                 <input
                                   type="file"
                                   accept="image/*"
@@ -430,35 +434,6 @@ function AdminUsersPage() {
                                   }}
                                 />
                               </label>
-                              {(item as any).avatarUrl && (
-                                <Button
-                                  variant="danger"
-                                  size="sm"
-                                  disabled={uploadingUserId === item.id}
-                                  onClick={async () => {
-                                    try {
-                                      setUploadingUserId(item.id);
-                                      setError("");
-                                      setSuccess("");
-                                      await api.delete(`/users/${item.id}/avatar`);
-                                      setUsers((prev) =>
-                                        prev.map((u) =>
-                                          u.id === item.id
-                                            ? { ...u, avatarUrl: null }
-                                            : u
-                                        )
-                                      );
-                                      setSuccess(`Removed PFP for ${item.fullName}.`);
-                                    } catch (err) {
-                                      setError(getErrorMessage(err));
-                                    } finally {
-                                      setUploadingUserId(null);
-                                    }
-                                  }}
-                                >
-                                  Remove
-                                </Button>
-                              )}
                             </div>
                           </td>
                           <td>
