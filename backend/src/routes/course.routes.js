@@ -42,6 +42,14 @@ router.post(
   courseController.createCourse
 );
 
+// PATCH /api/courses/:id/doctor — Admin assigns, switches, or clears course doctor
+router.patch(
+  "/:id/doctor",
+  authenticateToken,
+  authorizeRole("ADMIN"),
+  courseController.assignDoctor
+);
+
 // PATCH /api/courses/:id/archive — Admin archives a completed course
 router.patch(
   "/:id/archive",

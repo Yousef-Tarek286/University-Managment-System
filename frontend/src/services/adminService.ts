@@ -58,6 +58,17 @@ export async function archiveCourse(courseId: number): Promise<void> {
   await api.patch(`/courses/${courseId}/archive`);
 }
 
+export async function assignCourseDoctor(
+  courseId: number,
+  doctorId: number | null
+): Promise<Course> {
+  const response = await api.patch<ApiResponse<Course>>(
+    `/courses/${courseId}/doctor`,
+    { doctorId }
+  );
+  return response.data.data;
+}
+
 export async function getDoctors(): Promise<CourseDoctor[]> {
   const response = await api.get<ApiResponse<CourseDoctor[]>>(
     "/courses/doctors"

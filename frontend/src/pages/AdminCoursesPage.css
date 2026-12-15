@@ -145,3 +145,10 @@
   flex-direction: column;
   gap: 16px;
 }
+
+.instructor-inline-select {
+  min-width: 170px;
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 0.84rem;
+}
