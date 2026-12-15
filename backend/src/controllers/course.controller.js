@@ -131,6 +131,37 @@ const archiveCourse = async (req, res) => {
   }
 };
 
+const assignDoctor = async (req, res) => {
+  try {
+    const courseId = Number(req.params.id);
+    if (!Number.isInteger(courseId) || courseId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid course ID",
+      });
+    }
+
+    const updated = await courseService.assignCourseDoctor(
+      courseId,
+      req.body?.doctorId ?? null
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: updated.doctor
+        ? `Assigned ${updated.doctor.fullName} to ${updated.courseCode}`
+        : `Cleared instructor assignment for ${updated.courseCode}`,
+      data: updated,
+    });
+  } catch (error) {
+    console.error("Error assigning course doctor:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to update course instructor",
+    });
+  }
+};
+
 const getDoctors = async (_req, res) => {
   try {
     const doctors = await courseService.getDoctors();
@@ -171,6 +202,7 @@ export default {
   getCourseById,
   createCourse,
   archiveCourse,
+  assignDoctor,
   getDoctors,
   getRooms,
 };
