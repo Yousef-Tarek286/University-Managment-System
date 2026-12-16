@@ -25,6 +25,7 @@ import {
 } from "./src/middleware/auth.middleware.js";
 import { logAuditEvent } from "./src/services/auditLogService.js";
 import { loginLimiter } from "./src/middleware/rateLimiter.js";
+import adminRoutes from "./src/routes/admin.routes.js";
 // Initialize Express
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -161,6 +162,7 @@ app.use("/api", quizRoutes);
 app.use("/api", questionBankRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api", assignmentRoutes);
+app.use("/api/admin", adminRoutes);
 // 1. Create an announcement (course-specific or system-wide)
 app.post(
   "/api/announcements",
@@ -301,7 +303,7 @@ app.get("/api/announcements/feed", authenticateToken, async (req, res) => {
     return res.status(200).json(announcements);
   } catch (error) {
     console.error("Get announcements feed error:", error);
-    return res.status(500).json({ error: "Failed to fetch feed" });
+    return res.status(500).json({ error: " feed" });
   }
 });
 const avatarUpload = multer({ storage: multer.memoryStorage() });
