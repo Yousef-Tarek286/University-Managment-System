@@ -36,6 +36,9 @@ npm run build
 - [Software Requirements Specification (SRS)](docs/SRS.md)
 - [Phase 1 Task Distribution](docs/TASK_DISTRIBUTION.md)
 - [Phase 2 Task Distribution](docs/task_distribution_phase2.md)
+- [Work Breakdown Structure (WBS)](docs/WBS.md)
+- [Quality Management Tool & Plan](docs/QUALITY_MANAGEMENT.md)
+- [Minutes of Meeting (MoM)](docs/MINUTES_OF_MEETING.md)
 
 ## Team
 - Yousef Tarek

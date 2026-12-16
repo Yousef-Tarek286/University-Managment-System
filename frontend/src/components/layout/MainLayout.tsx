@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/useTheme";
 import { getHomeRouteForRole } from "../../utils/navigation";
 import api from "../../services/api";
+import { getNotifications } from "../../services/notificationService";
 import { AppIcon, BrandCrest, type IconName } from "./common/AppIcon";
 import "./MainLayout.css";
 
@@ -65,7 +66,7 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(
     (user as any)?.avatarUrl || null
   );
-  const [notifOpen, setNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     const loadAvatar = () => {
@@ -84,38 +85,22 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
     window.addEventListener("user-updated", loadAvatar);
     return () => window.removeEventListener("user-updated", loadAvatar);
   }, [user?.id]);
-  const [notifications, setNotifications] = useState<
-    { id: number; title: string; message: string; isRead: boolean }[]
-  >([]);
 
   useEffect(() => {
-    const uid = user?.id || 1;
-    fetch(`http://localhost:3000/api/notifications?userId=${uid}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data)) setNotifications(data);
-      })
-      .catch(() => {});
-  }, [user?.id]);
-
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
-
-  const markAsRead = async (id: number) => {
-    await fetch(`http://localhost:3000/api/notifications/${id}/read`, {
-      method: "PATCH",
-    });
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-    );
-  };
-
-  const markAllAsRead = async () => {
-    const uid = user?.id || 1;
-    await fetch(`http://localhost:3000/api/notifications/read-all?userId=${uid}`, {
-      method: "PATCH",
-    });
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-  };
+    const loadUnreadCount = () => {
+      const token = localStorage.getItem("token");
+      if (!token) return;
+      getNotifications()
+        .then((data) => {
+          setUnreadCount(data.filter((n) => !n.isRead).length);
+        })
+        .catch(() => {});
+    };
+    loadUnreadCount();
+    window.addEventListener("notifications-updated", loadUnreadCount);
+    return () =>
+      window.removeEventListener("notifications-updated", loadUnreadCount);
+  }, [user?.id, location.pathname]);
 
   const handleLogout = () => {
     logout();
@@ -151,10 +136,12 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
           <div className="notif-wrapper">
             <button
               type="button"
-              className="icon-btn notif-btn"
-              onClick={() => setNotifOpen((prev) => !prev)}
+              className={`icon-btn notif-btn ${
+                location.pathname === "/notifications" ? "active" : ""
+              }`}
+              onClick={() => navigate("/notifications")}
               aria-label="Notifications"
-              title="Notifications"
+              title="Notifications & Announcements"
             >
               <svg
                 width="18"
@@ -174,40 +161,6 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
                 <span className="notif-badge">{unreadCount}</span>
               )}
             </button>
-
-            {notifOpen && (
-              <div className="notif-dropdown">
-                <div className="notif-header">
-                  <span>Notifications</span>
-                  {unreadCount > 0 && (
-                    <button
-                      type="button"
-                      className="notif-mark-all"
-                      onClick={markAllAsRead}
-                    >
-                      Mark all read
-                    </button>
-                  )}
-                </div>
-
-                <div className="notif-list">
-                  {notifications.length === 0 ? (
-                    <p className="notif-empty">No notifications yet.</p>
-                  ) : (
-                    notifications.map((n) => (
-                      <div
-                        key={n.id}
-                        className={`notif-item ${n.isRead ? "read" : "unread"}`}
-                        onClick={() => !n.isRead && markAsRead(n.id)}
-                      >
-                        <div className="notif-title">{n.title}</div>
-                        <div className="notif-msg">{n.message}</div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
           </div>
 
           <button

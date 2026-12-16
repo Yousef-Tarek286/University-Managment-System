@@ -11,6 +11,10 @@ interface Announcement {
   title: string;
   content: string;
   createdAt: string;
+  course?: {
+    courseCode: string;
+    courseName: string;
+  } | null;
   createdBy?: {
     fullName: string;
     role: string;
@@ -140,6 +144,14 @@ function AnnouncementFeed({ courseId, refreshKey = 0 }: AnnouncementFeedProps) {
               <p className="announcement-content">{item.content}</p>
 
               <div className="announcement-meta">
+                {item.course && (
+                  <>
+                    <span className="badge badge-code">
+                      {item.course.courseCode}
+                    </span>
+                    <span aria-hidden="true">•</span>
+                  </>
+                )}
                 <span>
                   Posted by{" "}
                   <strong>{item.createdBy?.fullName || "Instructor"}</strong>

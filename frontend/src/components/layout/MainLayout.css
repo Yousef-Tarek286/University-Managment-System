@@ -281,6 +281,12 @@
   position: relative;
 }
 
+.notif-btn.active {
+  background-color: var(--brand-tint);
+  border-color: var(--brand-tint-border);
+  color: var(--brand-ink);
+}
+
 .notif-badge {
   position: absolute;
   top: -4px;

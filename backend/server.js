@@ -136,10 +136,11 @@ app.post(
       }
 
       const parsedCourseId = courseId ? Number(courseId) : null;
+      let targetCourse = null;
       if (parsedCourseId !== null) {
         const course = await prisma.course.findUnique({
           where: { id: parsedCourseId },
-          select: { id: true, doctorId: true },
+          select: { id: true, doctorId: true, courseCode: true, courseName: true },
         });
         if (!course) {
           return res.status(404).json({ error: "Course not found" });
@@ -149,6 +150,7 @@ app.post(
             .status(403)
             .json({ error: "You are not assigned to this course" });
         }
+        targetCourse = course;
       } else if (req.user.role !== "ADMIN") {
         return res.status(403).json({
           error: "Only administrators can post system-wide announcements",
@@ -164,8 +166,52 @@ app.post(
         },
         include: {
           createdBy: { select: { fullName: true, role: true, avatarUrl: true } },
+          course: { select: { courseCode: true, courseName: true } },
         },
       });
+
+      // Create notifications for target recipients
+      try {
+        let recipientIds = [];
+        if (parsedCourseId !== null) {
+          const enrollments = await prisma.enrollment.findMany({
+            where: { courseId: parsedCourseId, status: "ENROLLED" },
+            select: { studentId: true },
+          });
+          recipientIds = enrollments.map((e) => e.studentId);
+          if (targetCourse?.doctorId && targetCourse.doctorId !== req.user.id) {
+            recipientIds.push(targetCourse.doctorId);
+          }
+        } else {
+          const activeUsers = await prisma.user.findMany({
+            where: { isActive: true, id: { not: req.user.id } },
+            select: { id: true },
+          });
+          recipientIds = activeUsers.map((u) => u.id);
+        }
+
+        const uniqueRecipientIds = [...new Set(recipientIds)].filter(
+          (id) => id !== req.user.id
+        );
+
+        if (uniqueRecipientIds.length > 0) {
+          const notifTitle = targetCourse
+            ? `[${targetCourse.courseCode}] ${announcement.title}`
+            : announcement.title;
+
+          await prisma.notification.createMany({
+            data: uniqueRecipientIds.map((userId) => ({
+              userId,
+              title: notifTitle,
+              message: announcement.content,
+              type: "ANNOUNCEMENT",
+              relatedEntityId: announcement.id,
+            })),
+          });
+        }
+      } catch (notifError) {
+        console.error("Failed to create announcement notifications:", notifError);
+      }
 
       return res.status(201).json(announcement);
     } catch (error) {
@@ -339,6 +385,109 @@ app.delete("/api/users/:id/avatar", authenticateToken, authorizeRole("ADMIN"), a
 
 app.use("/api/users", userRoutes);
 
+// Notifications routes (authenticated, registered before static fallback & errorHandler)
+app.get("/api/notifications", authenticateToken, async (req, res) => {
+  try {
+    const notifications = await prisma.notification.findMany({
+      where: { userId: req.user.id },
+      orderBy: { createdAt: "desc" },
+    });
+    return res.status(200).json(notifications);
+  } catch (error) {
+    console.error("Get notifications error:", error);
+    return res.status(500).json({ error: "Failed to fetch notifications" });
+  }
+});
+
+app.patch("/api/notifications/read-all", authenticateToken, async (req, res) => {
+  try {
+    await prisma.notification.updateMany({
+      where: { userId: req.user.id, isRead: false },
+      data: { isRead: true },
+    });
+    return res.status(200).json({ message: "All notifications marked as read" });
+  } catch (error) {
+    console.error("Mark all read error:", error);
+    return res.status(500).json({ error: "Failed to mark all as read" });
+  }
+});
+
+app.patch("/api/notifications/:id/read", authenticateToken, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: "Invalid notification ID" });
+    }
+
+    const existing = await prisma.notification.findUnique({ where: { id } });
+    if (!existing || existing.userId !== req.user.id) {
+      return res.status(404).json({ error: "Notification not found" });
+    }
+
+    const updated = await prisma.notification.update({
+      where: { id },
+      data: { isRead: true },
+    });
+    return res.status(200).json(updated);
+  } catch (error) {
+    console.error("Mark notification read error:", error);
+    return res.status(500).json({ error: "Failed to mark notification as read" });
+  }
+});
+
+// Calendar events endpoint
+app.get("/api/calendar/events", async (req, res) => {
+  try {
+    const [semesters, assignments, quizzes] = await Promise.all([
+      prisma.semester.findMany({ orderBy: { startDate: "asc" } }),
+      prisma.assignment.findMany({
+        include: { course: { select: { courseCode: true, courseName: true } } },
+        orderBy: { dueDate: "asc" },
+      }),
+      prisma.quiz.findMany({
+        include: { course: { select: { courseCode: true, courseName: true } } },
+        orderBy: { createdAt: "asc" },
+      }),
+    ]);
+
+    const events = [
+      ...semesters.map((s) => ({
+        id: `sem-start-${s.id}`,
+        title: `${s.name} Starts`,
+        date: s.startDate,
+        type: "SEMESTER",
+        course: "University-wide",
+      })),
+      ...semesters.map((s) => ({
+        id: `sem-end-${s.id}`,
+        title: `${s.name} Ends`,
+        date: s.endDate,
+        type: "SEMESTER",
+        course: "University-wide",
+      })),
+      ...assignments.map((a) => ({
+        id: `assign-${a.id}`,
+        title: `Assignment: ${a.title}`,
+        date: a.dueDate,
+        type: "ASSIGNMENT",
+        course: `${a.course.courseCode} - ${a.course.courseName}`,
+      })),
+      ...quizzes.map((q) => ({
+        id: `quiz-${q.id}`,
+        title: `Quiz: ${q.title}`,
+        date: q.createdAt,
+        type: "QUIZ",
+        course: `${q.course.courseCode} - ${q.course.courseName}`,
+      })),
+    ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    return res.status(200).json(events);
+  } catch (error) {
+    console.error("Get calendar events error:", error);
+    return res.status(500).json({ error: "Failed to fetch calendar events" });
+  }
+});
+
 // Serve built frontend in production (when bundled into backend/public)
 if (fs.existsSync(indexHtmlPath)) {
   app.use(express.static(publicDir));
@@ -348,101 +497,6 @@ if (fs.existsSync(indexHtmlPath)) {
 }
 
 app.use(errorHandler);
-// Notifications routes
-app.get("/api/notifications", async (req, res) => {
-    try {
-        const userId = Number(req.query.userId) || 1;
-        const notifications = await prisma.notification.findMany({
-            where: { userId },
-            orderBy: { createdAt: "desc" },
-        });
-        return res.status(200).json(notifications);
-    } catch (error) {
-        console.error("Get notifications error:", error);
-        return res.status(500).json({ error: "Failed to fetch notifications" });
-    }
-});
-
-app.patch("/api/notifications/read-all", async (req, res) => {
-    try {
-        const userId = Number(req.query.userId) || 1;
-        await prisma.notification.updateMany({
-            where: { userId, isRead: false },
-            data: { isRead: true },
-        });
-        return res.status(200).json({ message: "All notifications marked as read" });
-    } catch (error) {
-        console.error("Mark all read error:", error);
-        return res.status(500).json({ error: "Failed to mark all as read" });
-    }
-});
-
-app.patch("/api/notifications/:id/read", async (req, res) => {
-    try {
-        const id = Number(req.params.id);
-        const updated = await prisma.notification.update({
-            where: { id },
-            data: { isRead: true },
-        });
-        return res.status(200).json(updated);
-    } catch (error) {
-        console.error("Mark notification read error:", error);
-        return res.status(500).json({ error: "Failed to mark notification as read" });
-    }
-});
-
-// Calendar events endpoint
-app.get("/api/calendar/events", async (req, res) => {
-    try {
-        const [semesters, assignments, quizzes] = await Promise.all([
-            prisma.semester.findMany({ orderBy: { startDate: "asc" } }),
-            prisma.assignment.findMany({
-                include: { course: { select: { code: true, name: true } } },
-                orderBy: { dueDate: "asc" },
-            }),
-            prisma.quiz.findMany({
-                include: { course: { select: { code: true, name: true } } },
-                orderBy: { createdAt: "asc" },
-            }),
-        ]);
-
-        const events = [
-            ...semesters.map((s) => ({
-                id: `sem-start-${s.id}`,
-                title: `${s.name} Starts`,
-                date: s.startDate,
-                type: "SEMESTER",
-                course: "University-wide",
-            })),
-            ...semesters.map((s) => ({
-                id: `sem-end-${s.id}`,
-                title: `${s.name} Ends`,
-                date: s.endDate,
-                type: "SEMESTER",
-                course: "University-wide",
-            })),
-            ...assignments.map((a) => ({
-                id: `assign-${a.id}`,
-                title: `Assignment: ${a.title}`,
-                date: a.dueDate,
-                type: "ASSIGNMENT",
-                course: `${a.course.code} - ${a.course.name}`,
-            })),
-            ...quizzes.map((q) => ({
-                id: `quiz-${q.id}`,
-                title: `Quiz: ${q.title}`,
-                date: q.createdAt,
-                type: "QUIZ",
-                course: `${q.course.code} - ${q.course.name}`,
-            })),
-        ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-
-        return res.status(200).json(events);
-    } catch (error) {
-        console.error("Get calendar events error:", error);
-        return res.status(500).json({ error: "Failed to fetch calendar events" });
-    }
-});
 
 // Start server
 app.listen(PORT, () => {

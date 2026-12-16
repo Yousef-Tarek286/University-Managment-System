@@ -19,6 +19,7 @@ import ProfilePage from "./pages/ProfilePage";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
 import QuizAttemptPage from "./pages/QuizAttemptPage";
 import QuizReviewPage from "./pages/QuizReviewPage";
+import NotificationsPage from "./pages/NotificationsPage";
 
 function HomeRedirect() {
   const { user, isLoading } = useAuth();
@@ -107,6 +108,7 @@ function App() {
             >
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/change-password" element={<ChangePasswordPage />} />
+              <Route path="/notifications" element={<NotificationsPage />} />
             </Route>
 
             {/* Fallback */}
