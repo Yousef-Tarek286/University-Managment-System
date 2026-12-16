@@ -33,11 +33,11 @@
 }
 
 .text-pass {
-  color: #15803d;
+  color: var(--status-success-text);
 }
 
 .text-fail {
-  color: #b91c1c;
+  color: var(--status-danger-text);
 }
 
 .review-questions-list {
@@ -67,13 +67,13 @@
 }
 
 .review-option-row.correct {
-  background-color: rgba(22, 163, 74, 0.08);
-  border-color: rgba(22, 163, 74, 0.45);
+  background-color: var(--status-success-bg);
+  border-color: var(--status-success-border);
 }
 
 .review-option-row.wrong {
-  background-color: rgba(220, 38, 38, 0.08);
-  border-color: rgba(220, 38, 38, 0.45);
+  background-color: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
 }
 
 .review-option-main {

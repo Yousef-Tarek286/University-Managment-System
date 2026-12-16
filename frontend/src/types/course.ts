@@ -23,6 +23,7 @@ export interface Course {
   description: string | null;
   capacity: number;
   enrolledCount: number;
+  waitlistCount?: number;
   remainingSeats: number;
   status: "ACTIVE" | "ARCHIVED";
   sessionType?: string;
@@ -59,6 +60,57 @@ export interface DropResponse {
   id: number;
   courseId: number;
   status: "DROPPED";
+  promotedStudentId?: number | null;
+}
+
+export interface WaitlistJoinResponse {
+  enrollmentId: number;
+  courseId: number;
+  courseCode: string;
+  status: "WAITLISTED";
+  position: number;
+}
+
+export interface WaitlistEntry {
+  enrollmentId: number;
+  courseId: number;
+  courseCode: string;
+  courseName: string;
+  sessionType?: string;
+  sectionNumber?: string | null;
+  position: number;
+  totalWaiting?: number;
+}
+
+export interface AssessmentGradeItem {
+  type: "QUIZ" | "ASSIGNMENT";
+  id: number;
+  title: string;
+  gradingMethod?: string;
+  earned: number;
+  possible: number;
+  percentage: number | null;
+}
+
+export interface CourseGradeSummary {
+  courseId: number;
+  courseCode: string;
+  courseName: string;
+  quizzesAttempted: number;
+  totalQuizzes: number;
+  assignmentsGraded: number;
+  totalAssignments: number;
+  earnedMarks: number;
+  possibleMarks: number;
+  percentage: number | null;
+  letterGrade: string;
+  assessments?: AssessmentGradeItem[];
+}
+
+export interface StudentGradesOverview {
+  overallAverage: number | null;
+  gradedCoursesCount: number;
+  courses: CourseGradeSummary[];
 }
 
 export interface ApiResponse<T> {

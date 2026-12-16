@@ -11,6 +11,7 @@ import { serializeScheduleSlots, type ScheduleSlot } from "../utils/schedule";
 import { useAuth } from "../context/AuthContext";
 import {
   archiveCourse,
+  assignCourseDoctor,
   createCourse,
   createSemester,
   getAdminSemesters,
@@ -198,11 +199,18 @@ export function AdminCoursesPage() {
   };
 
   useEffect(() => {
-    if (role === "ADMIN") {
-      loadData();
-    } else {
-      setLoading(false);
-    }
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      if (role === "ADMIN") {
+        loadData();
+      } else {
+        setLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [role]);
 
   const updateDraftSection = (index: number, patch: Partial<DraftSection>) => {
@@ -472,6 +480,40 @@ export function AdminCoursesPage() {
       });
     } finally {
       setSubmittingSemester(false);
+    }
+  };
+
+  const [updatingDoctorCourseId, setUpdatingDoctorCourseId] = useState<
+    number | null
+  >(null);
+
+  const handleAssignDoctor = async (
+    course: ScheduledCourse,
+    nextDoctorId: string
+  ) => {
+    setBanner(null);
+    setUpdatingDoctorCourseId(course.id);
+    try {
+      const parsedId = nextDoctorId ? Number(nextDoctorId) : null;
+      const updated = await assignCourseDoctor(course.id, parsedId);
+      setCourses((prev) =>
+        prev.map((c) =>
+          c.id === course.id ? { ...c, doctor: updated.doctor } : c
+        )
+      );
+      setBanner({
+        type: "success",
+        text: updated.doctor
+          ? `Assigned ${updated.doctor.fullName} to ${course.courseCode}.`
+          : `Unassigned instructor from ${course.courseCode}.`,
+      });
+    } catch (err) {
+      setBanner({
+        type: "error",
+        text: getErrorMessage(err, "Failed to update course instructor."),
+      });
+    } finally {
+      setUpdatingDoctorCourseId(null);
     }
   };
 
@@ -864,7 +906,32 @@ export function AdminCoursesPage() {
                                 </Link>
                               </td>
                               <td>
-                                {course.doctor?.fullName || "Unassigned"}
+                                {course.status === "ACTIVE" ? (
+                                  <select
+                                    className="form-control instructor-inline-select"
+                                    aria-label={`Instructor for ${course.courseCode}`}
+                                    value={
+                                      course.doctor?.id
+                                        ? String(course.doctor.id)
+                                        : ""
+                                    }
+                                    disabled={
+                                      updatingDoctorCourseId === course.id
+                                    }
+                                    onChange={(e) =>
+                                      handleAssignDoctor(course, e.target.value)
+                                    }
+                                  >
+                                    <option value="">Unassigned</option>
+                                    {doctors.map((d) => (
+                                      <option key={d.id} value={d.id}>
+                                        {d.fullName}
+                                      </option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  course.doctor?.fullName || "Unassigned"
+                                )}
                               </td>
                               <td>{course.semester?.name || "—"}</td>
                               <td>

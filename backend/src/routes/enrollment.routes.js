@@ -20,6 +20,12 @@ router.use(authenticateToken, authorizeRole("STUDENT"));
 // GET /api/enrollments/my-courses — list student's active enrollments
 router.get("/my-courses", enrollmentController.getMyCourses);
 
+// GET /api/enrollments/waitlist — list student's waitlisted courses
+router.get("/waitlist", enrollmentController.getMyWaitlist);
+
+// GET /api/enrollments/grades — aggregated quiz grades per enrolled course
+router.get("/grades", enrollmentController.getMyGrades);
+
 // POST /api/enrollments — enroll in a course ({ courseId })
 router.post("/", enrollmentController.register);
 

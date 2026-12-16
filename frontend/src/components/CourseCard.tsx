@@ -6,11 +6,15 @@ import "./CourseCard.css";
 interface CourseCardProps {
   course: Course;
   isEnrolled?: boolean;
+  isWaitlisted?: boolean;
+  waitlistPosition?: number;
   isActionLoading?: boolean;
   showActions?: boolean;
   isAuthenticatedStudent?: boolean;
   onEnroll?: (courseId: number) => void;
   onDrop?: (course: Course) => void;
+  onJoinWaitlist?: (courseId: number) => void;
+  onLeaveWaitlist?: (courseId: number) => void;
 }
 
 function getInitials(name: string): string {
@@ -26,11 +30,15 @@ function getInitials(name: string): string {
 export function CourseCard({
   course,
   isEnrolled = false,
+  isWaitlisted = false,
+  waitlistPosition,
   isActionLoading = false,
   showActions = false,
   isAuthenticatedStudent = false,
   onEnroll,
   onDrop,
+  onJoinWaitlist,
+  onLeaveWaitlist,
 }: CourseCardProps) {
   const isFull = course.remainingSeats <= 0;
   const isRegistrationOpen = course.semester?.registrationOpen ?? false;
@@ -59,8 +67,15 @@ export function CourseCard({
     .filter(Boolean)
     .join(" · ");
 
+  const sessionTypeLower = (course.sessionType || "Lecture").toLowerCase();
+  const cardModifier = sessionTypeLower.includes("lab")
+    ? "course-card--lab"
+    : sessionTypeLower.includes("tut")
+      ? "course-card--tutorial"
+      : "";
+
   return (
-    <article className="course-card">
+    <article className={`course-card ${cardModifier}`.trim()}>
       <div className="course-card-top">
         <div className="course-badges">
           <span className="badge badge-code">{course.courseCode}</span>
@@ -98,16 +113,12 @@ export function CourseCard({
       </div>
 
       <div className="course-instructor">
-        <div
-          className="instructor-avatar"
-          aria-hidden="true"
-          style={{ overflow: "hidden" }}
-        >
+        <div className="instructor-avatar" aria-hidden="true">
           {course.doctor?.avatarUrl ? (
             <img
               src={course.doctor.avatarUrl}
               alt={doctorName}
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+              className="instructor-avatar-img"
             />
           ) : course.doctor ? (
             getInitials(doctorName)
@@ -127,7 +138,11 @@ export function CourseCard({
             <strong>{course.enrolledCount}</strong> / {course.capacity} enrolled
           </span>
           <span className={isFull ? "seats-full" : "seats-available"}>
-            {isFull ? "No seats left" : `${course.remainingSeats} seats left`}
+            {isFull
+              ? course.waitlistCount && course.waitlistCount > 0
+                ? `No seats left (${course.waitlistCount} waiting)`
+                : "No seats left"
+              : `${course.remainingSeats} seats left`}
           </span>
         </div>
         <div className="capacity-bar-track">
@@ -161,6 +176,31 @@ export function CourseCard({
             </div>
           ) : !isAuthenticatedStudent ? (
             <span className="auth-hint">Sign in as a student to enroll</span>
+          ) : isWaitlisted ? (
+            <div className="enrolled-actions">
+              <span className="badge badge-warning">
+                Waitlisted{waitlistPosition ? ` (#${waitlistPosition})` : ""}
+              </span>
+              {onLeaveWaitlist && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={isActionLoading}
+                  onClick={() => onLeaveWaitlist(course.id)}
+                >
+                  {isActionLoading ? "Leaving..." : "Leave Waitlist"}
+                </button>
+              )}
+            </div>
+          ) : isFull && isRegistrationOpen && onJoinWaitlist ? (
+            <button
+              type="button"
+              className="btn btn-secondary enroll-btn"
+              disabled={isActionLoading}
+              onClick={() => onJoinWaitlist(course.id)}
+            >
+              {isActionLoading ? "Joining Waitlist..." : "Join Waitlist"}
+            </button>
           ) : (
             <button
               type="button"
@@ -171,10 +211,10 @@ export function CourseCard({
               {isActionLoading
                 ? "Enrolling..."
                 : isFull
-                  ? "Course Full"
+                  ? "Course full"
                   : !isRegistrationOpen
-                    ? "Registration Closed"
-                    : "Enroll Now"}
+                    ? "Registration closed"
+                    : "Enroll now"}
             </button>
           )}
         </div>

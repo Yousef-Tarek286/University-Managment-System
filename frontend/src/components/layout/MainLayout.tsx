@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/useTheme";
@@ -64,7 +64,7 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
   const location = useLocation();
   const { user, logout } = useAuth();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(
-    (user as any)?.avatarUrl || null
+    (user as { avatarUrl?: string | null } | null)?.avatarUrl || null
   );
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -85,7 +85,6 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
     window.addEventListener("user-updated", loadAvatar);
     return () => window.removeEventListener("user-updated", loadAvatar);
   }, [user?.id]);
-
   useEffect(() => {
     const loadUnreadCount = () => {
       const token = localStorage.getItem("token");
@@ -143,20 +142,7 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
               aria-label="Notifications"
               title="Notifications & Announcements"
             >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-              </svg>
+              <AppIcon name="bell" size={18} />
               {unreadCount > 0 && (
                 <span className="notif-badge">{unreadCount}</span>
               )}
@@ -181,12 +167,12 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
             onClick={() => navigate("/profile")}
             title="View Profile"
           >
-            <span className="user-avatar" style={{ overflow: "hidden" }}>
+            <span className="user-avatar">
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
                   alt={username}
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  className="user-avatar-img"
                 />
               ) : (
                 username.charAt(0).toUpperCase()
@@ -203,6 +189,13 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
       </header>
 
       <div className="layout-body">
+        {sidebarOpen && (
+          <div
+            className="sidebar-backdrop"
+            onClick={() => setSidebarOpen(false)}
+            aria-hidden="true"
+          />
+        )}
         <aside className={`sidebar ${sidebarOpen ? "open" : "collapsed"}`}>
           <div className="sidebar-section-label">{ROLE_LABELS[role]}</div>
 
@@ -214,7 +207,12 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
                   type="button"
                   key={item.path}
                   className={`nav-link ${isActive ? "active" : ""}`}
-                  onClick={() => navigate(item.path)}
+                  onClick={() => {
+                    navigate(item.path);
+                    if (window.innerWidth <= 820) {
+                      setSidebarOpen(false);
+                    }
+                  }}
                 >
                   <AppIcon name={item.icon} size={17} className="nav-icon" />
                   <span>{item.label}</span>

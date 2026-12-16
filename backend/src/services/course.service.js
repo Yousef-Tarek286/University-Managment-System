@@ -63,35 +63,46 @@ const getAvailableCourses = async ({ search, semesterId, includeArchived } = {})
     ];
   }
 
-  const courses = await prisma.course.findMany({
-    where,
-    include: {
-      doctor: {
-        select: {
-          id: true,
-          fullName: true,
-          email: true,
-          avatarUrl: true,
+  const [courses, waitlistCounts] = await Promise.all([
+    prisma.course.findMany({
+      where,
+      include: {
+        doctor: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            avatarUrl: true,
+          },
         },
-      },
-      semester: {
-        select: {
-          id: true,
-          name: true,
-          isActive: true,
-          registrationOpen: true,
+        semester: {
+          select: {
+            id: true,
+            name: true,
+            isActive: true,
+            registrationOpen: true,
+          },
         },
-      },
-      _count: {
-        select: {
-          enrollments: {
-            where: { status: "ENROLLED" },
+        _count: {
+          select: {
+            enrollments: {
+              where: { status: "ENROLLED" },
+            },
           },
         },
       },
-    },
-    orderBy: { courseCode: "asc" },
-  });
+      orderBy: { courseCode: "asc" },
+    }),
+    prisma.enrollment.groupBy({
+      by: ["courseId"],
+      where: { status: "WAITLISTED" },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const waitlistByCourse = new Map(
+    waitlistCounts.map((row) => [row.courseId, row._count._all])
+  );
 
   return courses.map((course) => ({
     id: course.id,
@@ -100,6 +111,7 @@ const getAvailableCourses = async ({ search, semesterId, includeArchived } = {})
     description: course.description,
     capacity: course.capacity,
     enrolledCount: course._count.enrollments,
+    waitlistCount: waitlistByCourse.get(course.id) ?? 0,
     remainingSeats: Math.max(
       0,
       course.capacity - course._count.enrollments
@@ -414,6 +426,101 @@ const archiveCourse = async (courseId) => {
   });
 };
 
+const assignCourseDoctor = async (courseId, doctorId, db = prisma) => {
+  const existing = await db.course.findUnique({
+    where: { id: courseId },
+    select: { id: true },
+  });
+
+  if (!existing) {
+    const error = new Error("Course not found");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  let parsedDoctorId = null;
+  if (doctorId !== null && doctorId !== undefined && doctorId !== "") {
+    parsedDoctorId = Number(doctorId);
+    if (!Number.isInteger(parsedDoctorId) || parsedDoctorId <= 0) {
+      const error = new Error("Invalid doctor ID");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const doctor = await db.user.findUnique({
+      where: { id: parsedDoctorId },
+      select: { id: true, role: true, isActive: true },
+    });
+
+    if (!doctor || doctor.role !== "DOCTOR") {
+      const error = new Error("Selected user is not a valid doctor");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    if (!doctor.isActive) {
+      const error = new Error("Selected doctor account is inactive");
+      error.statusCode = 400;
+      throw error;
+    }
+  }
+
+  const updated = await db.course.update({
+    where: { id: courseId },
+    data: { doctorId: parsedDoctorId },
+    include: {
+      doctor: {
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+          avatarUrl: true,
+        },
+      },
+      semester: {
+        select: {
+          id: true,
+          name: true,
+          isActive: true,
+          registrationOpen: true,
+        },
+      },
+      _count: {
+        select: {
+          enrollments: {
+            where: { status: "ENROLLED" },
+          },
+        },
+      },
+    },
+  });
+
+  return {
+    id: updated.id,
+    courseName: updated.courseName,
+    courseCode: updated.courseCode,
+    description: updated.description,
+    capacity: updated.capacity,
+    enrolledCount: updated._count?.enrollments ?? 0,
+    remainingSeats: Math.max(
+      0,
+      updated.capacity - (updated._count?.enrollments ?? 0)
+    ),
+    status: updated.status,
+    sessionType: updated.sessionType,
+    sectionNumber: updated.sectionNumber,
+    daysOfWeek: updated.daysOfWeek,
+    startTime: updated.startTime,
+    endTime: updated.endTime,
+    sessionsPerWeek: updated.sessionsPerWeek,
+    room: updated.room,
+    startDate: updated.startDate,
+    endDate: updated.endDate,
+    doctor: updated.doctor,
+    semester: updated.semester,
+  };
+};
+
 const getDoctors = async () => {
   return prisma.user.findMany({
     where: {
@@ -448,6 +555,7 @@ export default {
   getCourseById,
   createCourse,
   archiveCourse,
+  assignCourseDoctor,
   getDoctors,
   getRooms,
 };
