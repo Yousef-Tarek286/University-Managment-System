@@ -1,5 +1,5 @@
 import prisma from "../config/prisma.js";
-
+import { logAuditEvent } from "./auditLogService.js";
 const PRESET_ROOMS = [
   { name: "Hall A", building: "Main Building", type: "Lecture", capacity: 120 },
   { name: "Hall B", building: "Main Building", type: "Lecture", capacity: 100 },
@@ -402,27 +402,48 @@ const createCourse = async ({
   };
 };
 
-const archiveCourse = async (courseId) => {
-  const existing = await prisma.course.findUnique({
-    where: { id: courseId },
-    select: { id: true, status: true },
-  });
+const archiveCourse = async (courseId, adminId, ipAddress) => {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.course.findUnique({
+      where: { id: courseId },
+      select: {
+        id: true,
+        status: true,
+        courseName: true,
+        courseCode: true,
+      },
+    });
 
-  if (!existing) {
-    const error = new Error("Course not found");
-    error.statusCode = 404;
-    throw error;
-  }
+    if (!existing) {
+      const error = new Error("Course not found");
+      error.statusCode = 404;
+      throw error;
+    }
 
-  if (existing.status === "ARCHIVED") {
-    const error = new Error("Course is already archived");
-    error.statusCode = 400;
-    throw error;
-  }
+    if (existing.status === "ARCHIVED") {
+      const error = new Error("Course is already archived");
+      error.statusCode = 400;
+      throw error;
+    }
 
-  return prisma.course.update({
-    where: { id: courseId },
-    data: { status: "ARCHIVED" },
+    const updated = await tx.course.update({
+      where: { id: courseId },
+      data: { status: "ARCHIVED" },
+    });
+
+    await logAuditEvent(tx, {
+      userId: adminId,
+      action: "COURSE_ARCHIVED",
+      entityType: "Course",
+      entityId: courseId,
+      details: {
+        courseName: existing.courseName,
+        courseCode: existing.courseCode,
+      },
+      ipAddress,
+    });
+
+    return updated;
   });
 };
 
