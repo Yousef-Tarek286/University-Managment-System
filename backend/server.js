@@ -23,6 +23,8 @@ import {
   authenticateToken,
   authorizeRole,
 } from "./src/middleware/auth.middleware.js";
+import { logAuditEvent } from "./src/services/auditLogService.js";
+import { loginLimiter } from "./src/middleware/rateLimiter.js";
 // Initialize Express
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -49,7 +51,8 @@ if (!fs.existsSync(indexHtmlPath)) {
 }
 
 // Login route
-app.post("/api/auth/login", async (req, res) => {
+// Login route
+app.post("/api/auth/login", loginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
 
@@ -59,19 +62,47 @@ app.post("/api/auth/login", async (req, res) => {
       });
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+
     const user = await prisma.user.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
     });
 
+    // Log failed login attempts.
     if (!user || !user.isActive) {
+      await logAuditEvent(prisma, {
+        userId: user?.id ?? null,
+        action: "LOGIN_FAILED",
+        entityType: user ? "User" : null,
+        entityId: user?.id ?? null,
+        details: {
+          reason: "INVALID_CREDENTIALS",
+        },
+        ipAddress: req.ip,
+      });
+
       return res.status(401).json({
         message: "Invalid email or password",
       });
     }
 
-    const passwordMatches = await bcrypt.compare(password, user.passwordHash);
+    const passwordMatches = await bcrypt.compare(
+      password,
+      user.passwordHash
+    );
 
     if (!passwordMatches) {
+      await logAuditEvent(prisma, {
+        userId: user.id,
+        action: "LOGIN_FAILED",
+        entityType: "User",
+        entityId: user.id,
+        details: {
+          reason: "INVALID_CREDENTIALS",
+        },
+        ipAddress: req.ip,
+      });
+
       return res.status(401).json({
         message: "Invalid email or password",
       });
@@ -89,6 +120,16 @@ app.post("/api/auth/login", async (req, res) => {
         expiresIn: "1d",
       }
     );
+
+    // Log successful login.
+    await logAuditEvent(prisma, {
+      userId: user.id,
+      action: "LOGIN",
+      entityType: "User",
+      entityId: user.id,
+      details: {},
+      ipAddress: req.ip,
+    });
 
     return res.status(200).json({
       message: `Welcome ${user.fullName}`,
