@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/useTheme";
 import { getHomeRouteForRole } from "../../utils/navigation";
 import api from "../../services/api";
+import { getNotifications } from "../../services/notificationService";
 import { AppIcon, BrandCrest, type IconName } from "./common/AppIcon";
 import "./MainLayout.css";
 
@@ -65,8 +66,7 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(
     (user as { avatarUrl?: string | null } | null)?.avatarUrl || null
   );
-  const notifRef = useRef<HTMLDivElement | null>(null);
-  const [notifOpen, setNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     const loadAvatar = () => {
@@ -85,53 +85,21 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
     window.addEventListener("user-updated", loadAvatar);
     return () => window.removeEventListener("user-updated", loadAvatar);
   }, [user?.id]);
-
-  const [notifications, setNotifications] = useState<
-    { id: number; title: string; message: string; isRead: boolean; createdAt?: string }[]
-  >([]);
-
   useEffect(() => {
-    const uid = user?.id || 1;
-    api
-      .get(`/notifications?userId=${uid}`)
-      .then((res) => {
-        if (Array.isArray(res.data)) setNotifications(res.data);
-      })
-      .catch(() => {});
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (!notifOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
-        setNotifOpen(false);
-      }
+    const loadUnreadCount = () => {
+      const token = localStorage.getItem("token");
+      if (!token) return;
+      getNotifications()
+        .then((data) => {
+          setUnreadCount(data.filter((n) => !n.isRead).length);
+        })
+        .catch(() => {});
     };
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setNotifOpen(false);
-    };
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [notifOpen]);
-
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
-
-  const markAsRead = async (id: number) => {
-    await api.patch(`/notifications/${id}/read`);
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-    );
-  };
-
-  const markAllAsRead = async () => {
-    const uid = user?.id || 1;
-    await api.patch(`/notifications/read-all?userId=${uid}`);
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-  };
+    loadUnreadCount();
+    window.addEventListener("notifications-updated", loadUnreadCount);
+    return () =>
+      window.removeEventListener("notifications-updated", loadUnreadCount);
+  }, [user?.id, location.pathname]);
 
   const handleLogout = () => {
     logout();
@@ -164,54 +132,21 @@ function MainLayout({ role, username, children }: MainLayoutProps) {
         </div>
 
         <div className="user-info">
-          <div className="notif-wrapper" ref={notifRef}>
+          <div className="notif-wrapper">
             <button
               type="button"
-              className="icon-btn notif-btn"
-              onClick={() => setNotifOpen((prev) => !prev)}
+              className={`icon-btn notif-btn ${
+                location.pathname === "/notifications" ? "active" : ""
+              }`}
+              onClick={() => navigate("/notifications")}
               aria-label="Notifications"
-              aria-expanded={notifOpen}
-              title="Notifications"
+              title="Notifications & Announcements"
             >
               <AppIcon name="bell" size={18} />
               {unreadCount > 0 && (
                 <span className="notif-badge">{unreadCount}</span>
               )}
             </button>
-
-            {notifOpen && (
-              <div className="notif-dropdown">
-                <div className="notif-header">
-                  <span>Notifications</span>
-                  {unreadCount > 0 && (
-                    <button
-                      type="button"
-                      className="notif-mark-all"
-                      onClick={markAllAsRead}
-                    >
-                      Mark all read
-                    </button>
-                  )}
-                </div>
-
-                <div className="notif-list">
-                  {notifications.length === 0 ? (
-                    <p className="notif-empty">No notifications yet.</p>
-                  ) : (
-                    notifications.map((n) => (
-                      <div
-                        key={n.id}
-                        className={`notif-item ${n.isRead ? "read" : "unread"}`}
-                        onClick={() => !n.isRead && markAsRead(n.id)}
-                      >
-                        <div className="notif-title">{n.title}</div>
-                        <div className="notif-msg">{n.message}</div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
           </div>
 
           <button
