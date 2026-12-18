@@ -115,7 +115,11 @@ const archiveCourse = async (req, res) => {
       });
     }
 
-    const updated = await courseService.archiveCourse(courseId);
+    const updated = await courseService.archiveCourse(
+  courseId,
+  req.user.id,
+  req.ip
+);
 
     return res.status(200).json({
       success: true,

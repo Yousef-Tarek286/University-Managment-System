@@ -23,6 +23,9 @@ import {
   authenticateToken,
   authorizeRole,
 } from "./src/middleware/auth.middleware.js";
+import { logAuditEvent } from "./src/services/auditLogService.js";
+import { loginLimiter } from "./src/middleware/rateLimiter.js";
+import adminRoutes from "./src/routes/admin.routes.js";
 // Initialize Express
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -49,7 +52,8 @@ if (!fs.existsSync(indexHtmlPath)) {
 }
 
 // Login route
-app.post("/api/auth/login", async (req, res) => {
+// Login route
+app.post("/api/auth/login", loginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
 
@@ -59,19 +63,47 @@ app.post("/api/auth/login", async (req, res) => {
       });
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+
     const user = await prisma.user.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
     });
 
+    // Log failed login attempts.
     if (!user || !user.isActive) {
+      await logAuditEvent(prisma, {
+        userId: user?.id ?? null,
+        action: "LOGIN_FAILED",
+        entityType: user ? "User" : null,
+        entityId: user?.id ?? null,
+        details: {
+          reason: "INVALID_CREDENTIALS",
+        },
+        ipAddress: req.ip,
+      });
+
       return res.status(401).json({
         message: "Invalid email or password",
       });
     }
 
-    const passwordMatches = await bcrypt.compare(password, user.passwordHash);
+    const passwordMatches = await bcrypt.compare(
+      password,
+      user.passwordHash
+    );
 
     if (!passwordMatches) {
+      await logAuditEvent(prisma, {
+        userId: user.id,
+        action: "LOGIN_FAILED",
+        entityType: "User",
+        entityId: user.id,
+        details: {
+          reason: "INVALID_CREDENTIALS",
+        },
+        ipAddress: req.ip,
+      });
+
       return res.status(401).json({
         message: "Invalid email or password",
       });
@@ -89,6 +121,16 @@ app.post("/api/auth/login", async (req, res) => {
         expiresIn: "1d",
       }
     );
+
+    // Log successful login.
+    await logAuditEvent(prisma, {
+      userId: user.id,
+      action: "LOGIN",
+      entityType: "User",
+      entityId: user.id,
+      details: {},
+      ipAddress: req.ip,
+    });
 
     return res.status(200).json({
       message: `Welcome ${user.fullName}`,
@@ -120,6 +162,7 @@ app.use("/api", quizRoutes);
 app.use("/api", questionBankRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api", assignmentRoutes);
+app.use("/api/admin", adminRoutes);
 // 1. Create an announcement (course-specific or system-wide)
 app.post(
   "/api/announcements",
@@ -260,7 +303,7 @@ app.get("/api/announcements/feed", authenticateToken, async (req, res) => {
     return res.status(200).json(announcements);
   } catch (error) {
     console.error("Get announcements feed error:", error);
-    return res.status(500).json({ error: "Failed to fetch feed" });
+    return res.status(500).json({ error: " feed" });
   }
 });
 const avatarUpload = multer({ storage: multer.memoryStorage() });
