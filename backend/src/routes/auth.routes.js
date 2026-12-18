@@ -3,6 +3,7 @@ import express from "express";
 import bcrypt from "bcrypt";
 import prisma from "../config/prisma.js";
 import { authenticateToken } from "../middleware/auth.middleware.js";
+import { passwordChangeLimiter } from "../middleware/rateLimiter.js";
 
 const router = express.Router();
 
@@ -42,7 +43,10 @@ router.get("/me", authenticateToken, async (req, res) => {
 
 // PUT /api/auth/change-password
 // Changes the password of the currently authenticated user.
-router.put("/change-password", authenticateToken, async (req, res) => {
+router.put("/change-password",
+   passwordChangeLimiter,
+  authenticateToken,
+    async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
 

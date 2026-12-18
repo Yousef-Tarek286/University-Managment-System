@@ -20,6 +20,7 @@ import ChangePasswordPage from "./pages/ChangePasswordPage";
 import QuizAttemptPage from "./pages/QuizAttemptPage";
 import QuizReviewPage from "./pages/QuizReviewPage";
 import NotificationsPage from "./pages/NotificationsPage";
+import AuditLogsPage from "./pages/AuditLogsPage";
 
 function HomeRedirect() {
   const { user, isLoading } = useAuth();
@@ -93,6 +94,7 @@ function App() {
             <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
               <Route path="/admin/courses" element={<AdminCoursesPage />} />
               <Route path="/admin/users" element={<AdminUsersPage />} />
+              <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
             </Route>
 
             {/* Doctor-only routes */}

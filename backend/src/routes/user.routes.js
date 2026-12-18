@@ -4,7 +4,13 @@ import {
   authenticateToken,
   authorizeRole,
 } from "../middleware/auth.middleware.js";
-
+console.log({
+  authenticateToken: typeof authenticateToken,
+  authorizeRole: typeof authorizeRole,
+  getUsers: typeof userController.getUsers,
+  createUser: typeof userController.createUser,
+  updateUserStatus: typeof userController.updateUserStatus,
+});
 const router = express.Router();
 
 // Get all users

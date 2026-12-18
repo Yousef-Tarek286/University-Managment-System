@@ -30,6 +30,7 @@ model User {
   questionCategories QuestionCategory[]
   bankQuestions      Question[]         @relation("QuestionAuthor")
   gradedAnswers      StudentAnswer[]    @relation("AnswerGrader")
+  auditLogs AuditLog[]
 }
 
 model Semester {
@@ -369,6 +370,15 @@ enum ReviewVisibility {
   NEVER
 }
 
+enum AuditAction {
+  LOGIN
+  LOGIN_FAILED
+  USER_CREATED
+  USER_DEACTIVATED
+  COURSE_ARCHIVED
+  ROLE_CHANGED
+}
+
 model Assignment {
   id          Int          @id @default(autoincrement())
   title       String
@@ -397,4 +407,23 @@ model Submission {
   feedback     String?
 
   @@index([studentId])
+}
+
+
+model AuditLog {
+  id         Int         @id @default(autoincrement())
+  userId     Int?
+  action     AuditAction
+  entityType String?
+  entityId   Int?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime    @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@index([action, createdAt])
 }
