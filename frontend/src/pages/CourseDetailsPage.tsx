@@ -22,6 +22,7 @@ import AnnouncementFeed from "../components/announcements/AnnouncementFeed";
 import { CourseQuizzesTab } from "../components/quizzes/CourseQuizzesTab";
 import DoctorAssignments from "../components/assignments/DoctorAssignments";
 import StudentAssignments from "../components/assignments/StudentAssignments";
+import CourseGradebookTab from "../components/gpa/CourseGradebookTab";
 import "./CourseDetailsPage.css";
 
 type TabKey =
@@ -29,7 +30,8 @@ type TabKey =
   | "announcements"
   | "quizzes"
   | "participants"
-  | "assignments";
+  | "assignments"
+  | "gradebook";
 
 type UserRole = "STUDENT" | "DOCTOR" | "ADMIN";
 
@@ -365,6 +367,19 @@ function CourseDetailsPage() {
                     Assignments
                   </button>
                 )}
+
+                {canManageMaterials && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "gradebook"}
+                    className={`segmented-tab ${activeTab === "gradebook" ? "active" : ""}`}
+                    onClick={() => setActiveTab("gradebook")}
+                  >
+                    <AppIcon name="chart" size={16} />
+                    Gradebook
+                  </button>
+                )}
               </div>
             </div>
 
@@ -604,6 +619,10 @@ function CourseDetailsPage() {
 
             {activeTab === "assignments" && role === "STUDENT" && (
               <StudentAssignments courseId={course.id} />
+            )}
+
+            {activeTab === "gradebook" && canManageMaterials && (
+              <CourseGradebookTab courseId={course.id} />
             )}
           </>
         )}

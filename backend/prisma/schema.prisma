@@ -30,7 +30,8 @@ model User {
   questionCategories QuestionCategory[]
   bankQuestions      Question[]         @relation("QuestionAuthor")
   gradedAnswers      StudentAnswer[]    @relation("AnswerGrader")
-  auditLogs AuditLog[]
+  publishedGrades    Enrollment[]       @relation("GradePublisher")
+  auditLogs          AuditLog[]
 }
 
 model Semester {
@@ -60,6 +61,7 @@ model Course {
   courseCode      String           @unique
   description     String?
   capacity        Int              @default(30)
+  creditHours     Int              @default(3)
   status          CourseStatus     @default(ACTIVE)
   semesterId      Int?
   doctorId        Int?
@@ -86,13 +88,21 @@ model Course {
 }
 
 model Enrollment {
-  id             Int              @id @default(autoincrement())
-  studentId      Int
-  courseId       Int
-  status         EnrollmentStatus @default(ENROLLED)
-  enrollmentDate DateTime         @default(now())
-  course         Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  student        User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  id                  Int              @id @default(autoincrement())
+  studentId           Int
+  courseId            Int
+  status              EnrollmentStatus @default(ENROLLED)
+  enrollmentDate      DateTime         @default(now())
+  finalNumericalGrade Float?
+  finalLetterGrade    String?
+  finalGradePoints    Float?
+  isGradePublished    Boolean          @default(false)
+  gradePublishedAt    DateTime?
+  gradePublishedById  Int?
+  gradeNotes          String?
+  course              Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student             User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  gradePublishedBy    User?            @relation("GradePublisher", fields: [gradePublishedById], references: [id], onDelete: SetNull)
 
   @@unique([studentId, courseId])
 }
@@ -377,6 +387,27 @@ enum AuditAction {
   USER_DEACTIVATED
   COURSE_ARCHIVED
   ROLE_CHANGED
+  GRADE_UPDATED
+  GRADE_PUBLISHED
+  GPA_POLICY_UPDATED
+}
+
+enum RepeatPolicy {
+  REPLACE_LATEST
+  REPLACE_HIGHEST
+  COUNT_BOTH
+}
+
+model GpaPolicy {
+  id                 Int          @id @default(1)
+  gradingScale       Json
+  standingThresholds Json
+  minPassingGrade    Float        @default(60)
+  repeatPolicy       RepeatPolicy @default(REPLACE_LATEST)
+  includeFailedInGpa Boolean      @default(true)
+  includedStatuses   Json
+  updatedById        Int?
+  updatedAt          DateTime     @updatedAt
 }
 
 model Assignment {

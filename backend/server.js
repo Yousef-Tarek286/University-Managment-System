@@ -26,6 +26,7 @@ import {
 import { logAuditEvent } from "./src/services/auditLogService.js";
 import { loginLimiter } from "./src/middleware/rateLimiter.js";
 import adminRoutes from "./src/routes/admin.routes.js";
+import gpaRoutes from "./src/routes/gpa.routes.js";
 // Initialize Express
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -163,6 +164,7 @@ app.use("/api", questionBankRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api", assignmentRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/gpa", gpaRoutes);
 // 1. Create an announcement (course-specific or system-wide)
 app.post(
   "/api/announcements",

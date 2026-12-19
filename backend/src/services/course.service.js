@@ -110,6 +110,7 @@ const getAvailableCourses = async ({ search, semesterId, includeArchived } = {})
     courseCode: course.courseCode,
     description: course.description,
     capacity: course.capacity,
+    creditHours: course.creditHours ?? 3,
     enrolledCount: course._count.enrollments,
     waitlistCount: waitlistByCourse.get(course.id) ?? 0,
     remainingSeats: Math.max(
@@ -213,6 +214,7 @@ const getCourseById = async (courseId, requester) => {
     courseCode: course.courseCode,
     description: course.description,
     capacity: course.capacity,
+    creditHours: course.creditHours ?? 3,
     enrolledCount: course._count.enrollments,
     remainingSeats: Math.max(
       0,
@@ -238,6 +240,7 @@ const createCourse = async ({
   courseCode,
   description,
   capacity = 30,
+  creditHours = 3,
   semesterId,
   doctorId,
   sessionType = "Lecture",
@@ -265,6 +268,13 @@ const createCourse = async ({
   const parsedCapacity = Number(capacity);
   if (!Number.isInteger(parsedCapacity) || parsedCapacity <= 0) {
     const error = new Error("Capacity must be a positive integer");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const parsedCreditHours = Number(creditHours);
+  if (!Number.isInteger(parsedCreditHours) || parsedCreditHours < 1 || parsedCreditHours > 12) {
+    const error = new Error("Credit hours must be an integer between 1 and 12");
     error.statusCode = 400;
     throw error;
   }
@@ -347,6 +357,7 @@ const createCourse = async ({
       courseCode: normalizedCode,
       description: description?.trim() || null,
       capacity: parsedCapacity,
+      creditHours: parsedCreditHours,
       semesterId: parsedSemesterId,
       doctorId: parsedDoctorId,
       sessionType: sessionType || "Lecture",
@@ -385,6 +396,7 @@ const createCourse = async ({
     courseCode: created.courseCode,
     description: created.description,
     capacity: created.capacity,
+    creditHours: created.creditHours ?? 3,
     enrolledCount: 0,
     remainingSeats: created.capacity,
     status: created.status,

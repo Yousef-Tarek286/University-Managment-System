@@ -1,0 +1,302 @@
+.gpa-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.gpa-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+}
+
+.gpa-kpi-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gpa-kpi-card.highlight {
+  border-color: var(--brand-tint-border);
+  background: linear-gradient(135deg, var(--bg-surface) 0%, var(--brand-tint) 100%);
+}
+
+.gpa-kpi-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.gpa-kpi-value {
+  font-size: 1.85rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.gpa-kpi-value.brand {
+  color: var(--brand-ink);
+}
+
+.gpa-kpi-value.brass {
+  color: var(--accent-brass);
+}
+
+.gpa-kpi-note {
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.standing-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.standing-pill.success {
+  background: var(--status-success-bg);
+  border-color: var(--status-success-border);
+  color: var(--status-success-text);
+}
+
+.standing-pill.info {
+  background: var(--status-info-bg);
+  border-color: var(--status-info-border);
+  color: var(--status-info-text);
+}
+
+.standing-pill.warning {
+  background: var(--status-warning-bg);
+  border-color: var(--status-warning-border);
+  color: var(--status-warning-text);
+}
+
+.standing-pill.danger {
+  background: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+  color: var(--status-danger-text);
+}
+
+.standing-pill.neutral {
+  background: var(--bg-subtle);
+  border-color: var(--border-default);
+  color: var(--ink-secondary);
+}
+
+/* Visual GPA Progress Meter (0.00 - 4.00) */
+.gpa-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gpa-meter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+}
+
+.gpa-meter-track {
+  position: relative;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  overflow: visible;
+}
+
+.gpa-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-brass) 0%, var(--brand-primary) 100%);
+  transition: width 0.35s ease;
+}
+
+.gpa-meter-marker {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--border-strong);
+}
+
+.gpa-meter-scale {
+  position: relative;
+  height: 18px;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gpa-meter-scale span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+/* Line Chart */
+.gpa-chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.gpa-chart-svg {
+  width: 100%;
+  min-width: 420px;
+  height: 240px;
+  display: block;
+}
+
+.gpa-chart-legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.gpa-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gpa-legend-swatch {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+/* Semester selector & tables */
+.gpa-semester-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.gpa-semester-select {
+  min-width: 240px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 0.9rem;
+}
+
+.gpa-totals-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  justify-content: flex-end;
+  padding: 14px 16px;
+  margin-top: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+}
+
+.gpa-totals-bar strong {
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.gpa-history-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.gpa-history-row:hover {
+  background: var(--bg-hover);
+}
+
+.gpa-history-row.selected {
+  background: var(--brand-tint);
+}
+
+.gpa-grade-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-size: 0.82rem;
+  background: var(--brand-tint);
+  color: var(--brand-ink);
+  border: 1px solid var(--brand-tint-border);
+}
+
+.gpa-grade-badge.fail {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
+  border-color: var(--status-danger-border);
+}
+
+.gpa-grade-badge.pending {
+  background: var(--bg-subtle);
+  color: var(--ink-muted);
+  border-color: var(--border-default);
+}
+
+.gpa-scale-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+  gap: 8px;
+}
+
+.gpa-scale-chip {
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.8rem;
+}
+
+.gpa-scale-chip-top {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.gpa-scale-chip-range {
+  color: var(--ink-muted);
+  font-size: 0.74rem;
+}
+
+.gpa-two-col {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .gpa-two-col {
+    grid-template-columns: 1fr;
+  }
+}

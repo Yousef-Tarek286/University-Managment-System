@@ -22,6 +22,7 @@ export interface Course {
   courseCode: string;
   description: string | null;
   capacity: number;
+  creditHours?: number;
   enrolledCount: number;
   waitlistCount?: number;
   remainingSeats: number;
