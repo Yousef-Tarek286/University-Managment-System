@@ -2,8 +2,7 @@
 
 **Project:** University Learning Management & Academic Portal (`Yousef-Tarek286/University-Managment-System`)  
 **Team:** Yousef Tarek, Mohamed Osama, Mohamed Ahmed  
-**Methodology:** Agile / Scrum (4 Sprints across Phase 1 & Phase 2)  
-**Companion Document:** See [`MINUTES_OF_MEETING.md`](MINUTES_OF_MEETING.md) for formal meeting minutes.
+**Methodology:** Agile / Scrum (4 Sprints across Phase 1 & Phase 2)
 
 ---
 
@@ -129,7 +128,7 @@
   - *Done:* Opened PR #52 with `AuditLog` schema, `AuditLogsPage`, `loginLimiter` / `passwordChangeLimiter`, and 3 new test files (`adminAuditAccess.test.js`, `auditLog.test.js`, `rateLimiter.test.js`).
   - *Review Note:* Duplicate workflow `tests2.yml` omitted `npx prisma generate --config prisma7.config.ts` and failed on `main`.
 - **Mohamed Ahmed:**
-  - *Done:* Opened PR #53 fixing `/api/notifications` middleware order, scoping queries to `req.user.id`, auto-generating announcement notifications, fixing `/api/calendar/events` field names, and adding `NotificationsPage`. Added `WBS.md`, `QUALITY_MANAGEMENT.md`, and `MINUTES_OF_MEETING.md`.
+  - *Done:* Opened PR #53 fixing `/api/notifications` middleware order, scoping queries to `req.user.id`, auto-generating announcement notifications, fixing `/api/calendar/events` field names, and adding `NotificationsPage`.
 - **Yousef Tarek:**
   - *Done:* Reviewed & merged PR #52; removed duplicate `tests2.yml`; resolved merge conflict in `frontend/src/App.tsx` on PR #53 and merged it; verified Azure PostgreSQL schema sync and live App Service HTTP 200; added the **Audit Logs** sidebar link for admins.
   - *Next:* Finalize `README.md`, `SRS.md`, `UML_DIAGRAMS.md`, `CLASS_DIAGRAM.md`, and Scrum notes on `documentation` branch for final review.
@@ -138,7 +137,7 @@
 - **Completed:**
   - All feature branches merged cleanly into `main`.
   - Live Azure App Service & PostgreSQL database verified and in sync.
-  - Complete documentation suite finalized (`README.md`, `SRS.md`, `UML_DIAGRAMS.md`, `CLASS_DIAGRAM.md`, `WBS.md`, `QUALITY_MANAGEMENT.md`, `MINUTES_OF_MEETING.md`, `MILESTONES_AND_SCRUM_NOTES.md`).
+  - Complete documentation suite finalized (`README.md`, `SRS.md`, `UML_DIAGRAMS.md`, `CLASS_DIAGRAM.md`, `QUALITY_MANAGEMENT.md`, `MILESTONES_AND_SCRUM_NOTES.md`).
 - **Pre-Demo Action Items:**
   - Run a final smoke test on the live Azure URL after merging `documentation`.
   - Close remaining completed GitHub issues (#29, #30).
