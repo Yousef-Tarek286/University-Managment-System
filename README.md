@@ -105,6 +105,7 @@ npm run build
 - [Work Breakdown Structure (WBS)](docs/WBS.md)
 - [Quality Management Tool & Plan](docs/QUALITY_MANAGEMENT.md)
 - [Minutes of Meeting (MoM)](docs/MINUTES_OF_MEETING.md)
+- [Milestones & Scrum Meeting Notes](docs/MILESTONES_AND_SCRUM_NOTES.md)
 - [Phase 1 Task Distribution](docs/TASK_DISTRIBUTION.md)
 - [Phase 2 Task Distribution](docs/task_distribution_phase2.md)
 
