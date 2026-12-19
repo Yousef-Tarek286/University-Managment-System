@@ -1,7 +1,9 @@
-# 📐 UML Class Diagram Specification
-**University Learning Management & Academic Portal**
+# UML Class Diagram Specification
+**UniPortal — University Learning Management & Academic Portal**
 
-This document provides the formal **UML Class Diagram** and relational attribute mappings for the system
+This document provides the domain / conceptual **UML Class Diagram** mapped directly from [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma) and the backend service/controller operations.
+
+> **Note:** Because the backend uses functional Express.js modules rather than ES6 `class` declarations, each class below represents a Prisma domain model (with its schema attributes) paired with the core operations implemented in its corresponding controller/service module.
 
 ---
 
@@ -11,7 +13,9 @@ This document provides the formal **UML Class Diagram** and relational attribute
 classDiagram
     direction TB
 
-    %% Enums
+    %% ========================
+    %% Enumerations
+    %% ========================
     class Role {
         <<enumeration>>
         STUDENT
@@ -30,6 +34,7 @@ classDiagram
         ENROLLED
         DROPPED
         COMPLETED
+        WAITLISTED
     }
 
     class QuizStatus {
@@ -41,18 +46,55 @@ classDiagram
 
     class QuestionType {
         <<enumeration>>
-        MCQ
+        MCQ_SINGLE
+        MCQ_MULTI
         TRUE_FALSE
+        SHORT_ANSWER
+        NUMERICAL
+        ESSAY
+        MATCHING
+        FILL_BLANK
     }
 
     class AttemptStatus {
         <<enumeration>>
         IN_PROGRESS
         SUBMITTED
+        PENDING_GRADING
         GRADED
+        EXPIRED
     }
 
-    %% Classes
+    class GradingMethod {
+        <<enumeration>>
+        HIGHEST
+        AVERAGE
+        FIRST
+        LAST
+    }
+
+    class ReviewVisibility {
+        <<enumeration>>
+        IMMEDIATE
+        AFTER_SUBMIT
+        AFTER_CLOSE
+        MANUAL_RELEASE
+        NEVER
+    }
+
+    class AuditAction {
+        <<enumeration>>
+        LOGIN
+        LOGIN_FAILED
+        USER_CREATED
+        USER_DEACTIVATED
+        COURSE_ARCHIVED
+        ROLE_CHANGED
+    }
+
+    %% ========================
+    %% Core Domain Classes
+    %% ========================
     class User {
         +Int id
         +String fullName
@@ -63,11 +105,13 @@ classDiagram
         +String department
         +String studentNumber
         +String employeeNumber
+        +String avatarUrl
         +DateTime createdAt
         +DateTime updatedAt
-        +login(email, password) Boolean
-        +updateProfile(data) Boolean
+        +login(email, password) JWT
         +changePassword(oldPass, newPass) Boolean
+        +updateAvatar(file) User
+        +deactivate() User
     }
 
     class Semester {
@@ -79,9 +123,16 @@ classDiagram
         +Boolean registrationOpen
         +DateTime createdAt
         +DateTime updatedAt
-        +activate() void
-        +openRegistration() void
-        +closeRegistration() void
+        +activate() Semester
+    }
+
+    class Room {
+        +Int id
+        +String name
+        +String building
+        +String type
+        +Int capacity
+        +DateTime createdAt
     }
 
     class Course {
@@ -93,11 +144,20 @@ classDiagram
         +CourseStatus status
         +Int semesterId
         +Int doctorId
+        +String sessionType
+        +String sectionNumber
+        +String daysOfWeek
+        +Int sessionsPerWeek
+        +String startTime
+        +String endTime
+        +String room
+        +DateTime startDate
+        +DateTime endDate
         +DateTime createdAt
         +DateTime updatedAt
-        +isFull() Boolean
-        +archive() void
-        +assignDoctor(doctorId) void
+        +assignDoctor(doctorId) Course
+        +archive() Course
+        +checkSectionConflicts() Boolean
     }
 
     class Enrollment {
@@ -106,8 +166,10 @@ classDiagram
         +Int courseId
         +EnrollmentStatus status
         +DateTime enrollmentDate
-        +dropCourse() void
-        +completeCourse() void
+        +enroll() Enrollment
+        +dropAndPromoteWaitlist() Enrollment
+        +joinWaitlist() Enrollment
+        +leaveWaitlist() void
     }
 
     class CourseMaterial {
@@ -122,8 +184,9 @@ classDiagram
         +Int uploadedById
         +DateTime createdAt
         +DateTime updatedAt
-        +download() FileStream
-        +delete() Boolean
+        +upload(file) CourseMaterial
+        +download() Stream
+        +delete() void
     }
 
     class Announcement {
@@ -134,66 +197,7 @@ classDiagram
         +Int createdById
         +DateTime createdAt
         +DateTime updatedAt
-        +isSystemWide() Boolean
-    }
-
-    class Quiz {
-        +Int id
-        +String title
-        +String description
-        +Int durationMinutes
-        +Float totalMarks
-        +DateTime startDate
-        +DateTime endDate
-        +QuizStatus status
-        +Int courseId
-        +Int createdById
-        +DateTime createdAt
-        +DateTime updatedAt
-        +isAvailable() Boolean
-        +publish() void
-        +close() void
-    }
-
-    class Question {
-        +Int id
-        +Int quizId
-        +String questionText
-        +QuestionType questionType
-        +Float marks
-        +Int orderIndex
-        +validateAnswer(submission) Boolean
-    }
-
-    class QuestionOption {
-        +Int id
-        +Int questionId
-        +String optionText
-        +Boolean isCorrect
-    }
-
-    class QuizAttempt {
-        +Int id
-        +Int quizId
-        +Int studentId
-        +DateTime startedAt
-        +DateTime submittedAt
-        +Float score
-        +AttemptStatus status
-        +Boolean isReleased
-        +calculateScore() Float
-        +releaseResults() void
-    }
-
-    class StudentAnswer {
-        +Int id
-        +Int attemptId
-        +Int questionId
-        +Int selectedOptionId
-        +String answerText
-        +Boolean isCorrect
-        +Float awardedMarks
-        +evaluate() void
+        +publishAndNotify() Announcement
     }
 
     class Notification {
@@ -205,192 +209,248 @@ classDiagram
         +Int relatedEntityId
         +Boolean isRead
         +DateTime createdAt
-        +markAsRead() void
+        +markAsRead() Notification
+        +markAllAsRead(userId) void
     }
 
-    %% Relationships and Multiplicities
-    User "1" --> "0..*" Course : instructs
+    class AuditLog {
+        +Int id
+        +Int userId
+        +AuditAction action
+        +String entityType
+        +Int entityId
+        +Json details
+        +String ipAddress
+        +DateTime createdAt
+        +logAuditEvent(data) AuditLog
+        +queryLogs(filters) AuditLog[]
+    }
+
+    %% ========================
+    %% Assignments Domain
+    %% ========================
+    class Assignment {
+        +Int id
+        +String title
+        +String description
+        +DateTime dueDate
+        +Float maxScore
+        +Int courseId
+        +DateTime createdAt
+        +DateTime updatedAt
+        +create(data) Assignment
+    }
+
+    class Submission {
+        +Int id
+        +Int assignmentId
+        +Int studentId
+        +String textContent
+        +String fileUrl
+        +DateTime submittedAt
+        +Float score
+        +String feedback
+        +submit(payload) Submission
+        +grade(score, feedback) Submission
+    }
+
+    %% ========================
+    %% Quiz & Question Bank Domain
+    %% ========================
+    class Quiz {
+        +Int id
+        +String title
+        +String description
+        +String instructions
+        +Int durationMinutes
+        +Float totalMarks
+        +Float maxGrade
+        +Float passingGrade
+        +DateTime startDate
+        +DateTime endDate
+        +QuizStatus status
+        +Int maxAttempts
+        +Boolean shuffleQuestions
+        +Boolean shuffleOptions
+        +Boolean allowBackNavigation
+        +Int questionsPerPage
+        +GradingMethod gradingMethod
+        +ReviewVisibility showScoreWhen
+        +ReviewVisibility showCorrectAnswersWhen
+        +ReviewVisibility showFeedbackWhen
+        +Int courseId
+        +Int createdById
+        +DateTime createdAt
+        +DateTime updatedAt
+        +publish() Quiz
+        +close() Quiz
+        +exportReportCsv() String
+    }
+
+    class QuestionCategory {
+        +Int id
+        +String name
+        +String description
+        +Int courseId
+        +Int parentId
+        +Int createdById
+        +DateTime createdAt
+        +DateTime updatedAt
+    }
+
+    class Question {
+        +Int id
+        +Int courseId
+        +Int categoryId
+        +Int createdById
+        +String title
+        +String questionText
+        +QuestionType questionType
+        +Float defaultMarks
+        +String attachmentUrl
+        +String attachmentName
+        +String generalFeedback
+        +Json config
+        +DateTime createdAt
+        +DateTime updatedAt
+        +validateConfig() Boolean
+    }
+
+    class QuestionOption {
+        +Int id
+        +Int questionId
+        +String optionText
+        +Boolean isCorrect
+        +String matchText
+        +Float fraction
+        +String feedback
+        +Int orderIndex
+    }
+
+    class QuizQuestion {
+        +Int id
+        +Int quizId
+        +Int questionId
+        +Int randomCategoryId
+        +Boolean isRandom
+        +Int randomCount
+        +Float marks
+        +Int orderIndex
+    }
+
+    class QuizAttempt {
+        +Int id
+        +Int quizId
+        +Int studentId
+        +Int attemptNumber
+        +DateTime startedAt
+        +DateTime expiresAt
+        +DateTime submittedAt
+        +Float score
+        +Float maxScore
+        +Float percentage
+        +Int timeTakenSeconds
+        +AttemptStatus status
+        +Boolean isReleased
+        +Boolean isPreview
+        +Int currentQuestionIndex
+        +autosaveAnswer(questionId, answer) StudentAnswer
+        +submitAndGrade() QuizAttempt
+        +regrade() QuizAttempt
+    }
+
+    class AttemptQuestion {
+        +Int id
+        +Int attemptId
+        +Int questionId
+        +Int orderIndex
+        +Float marks
+        +Json optionOrder
+        +Boolean isFlagged
+    }
+
+    class StudentAnswer {
+        +Int id
+        +Int attemptId
+        +Int questionId
+        +Int selectedOptionId
+        +String answerText
+        +Json answerJson
+        +Boolean isCorrect
+        +Float awardedMarks
+        +String graderFeedback
+        +Int gradedById
+        +DateTime gradedAt
+        +DateTime updatedAt
+        +gradeManually(marks, feedback) StudentAnswer
+    }
+
+    %% ========================
+    %% Relationships
+    %% ========================
     Semester "1" --> "0..*" Course : contains
-    
+    User "0..1" --> "0..*" Course : teaches
     User "1" --> "0..*" Enrollment : enrolls
-    Course "1" --> "0..*" Enrollment : receives
-
-    Course "1" *-- "0..*" CourseMaterial : contains
+    Course "1" --> "0..*" Enrollment : has
+    Course "1" --> "0..*" CourseMaterial : stores
     User "1" --> "0..*" CourseMaterial : uploads
-
-    Course "0..1" *-- "0..*" Announcement : belongs_to
+    Course "0..1" --> "0..*" Announcement : scopes
     User "1" --> "0..*" Announcement : posts
+    User "1" --> "0..*" Notification : receives
+    User "0..1" --> "0..*" AuditLog : triggers
 
-    Course "1" *-- "0..*" Quiz : offers
-    User "1" --> "0..*" Quiz : authors
+    Course "1" --> "0..*" Assignment : defines
+    Assignment "1" --> "0..*" Submission : receives
+    User "1" --> "0..*" Submission : submits
 
-    Quiz "1" *-- "1..*" Question : contains
-    Question "1" *-- "2..*" QuestionOption : has_options
+    Course "1" --> "0..*" Quiz : includes
+    User "1" --> "0..*" Quiz : creates
+    Course "1" --> "0..*" QuestionCategory : organizes
+    QuestionCategory "0..1" --> "0..*" QuestionCategory : parent
+    Course "1" --> "0..*" Question : owns
+    QuestionCategory "0..1" --> "0..*" Question : groups
+    User "1" --> "0..*" Question : authors
+    Question "1" --> "0..*" QuestionOption : offers
 
-    Quiz "1" --> "0..*" QuizAttempt : tracks
-    User "1" --> "0..*" QuizAttempt : undertakes
+    Quiz "1" --> "0..*" QuizQuestion : configures
+    Question "0..1" --> "0..*" QuizQuestion : referenced by
+    QuestionCategory "0..1" --> "0..*" QuizQuestion : random pool
 
-    QuizAttempt "1" *-- "1..*" StudentAnswer : records
-    Question "1" --> "0..*" StudentAnswer : answers
-    QuestionOption "0..1" --> "0..*" StudentAnswer : selects
-
-    User "1" *-- "0..*" Notification : receives
+    Quiz "1" --> "0..*" QuizAttempt : has
+    User "1" --> "0..*" QuizAttempt : takes
+    QuizAttempt "1" --> "0..*" AttemptQuestion : snapshots
+    Question "1" --> "0..*" AttemptQuestion : included in
+    QuizAttempt "1" --> "0..*" StudentAnswer : records
+    Question "1" --> "0..*" StudentAnswer : answered by
+    QuestionOption "0..1" --> "0..*" StudentAnswer : selected in
+    User "0..1" --> "0..*" StudentAnswer : grades
 ```
 
 ---
 
-## 2. Relational Attributes & Constraints Table
+## 2. Enumerations Summary
 
-### 👤 `User`
-| Attribute | Visibility | Data Type | Key / Constraint | Description |
-| :--- | :---: | :--- | :--- | :--- |
-| `id` | `+` | `Int` | **PK**, Auto-increment | Unique system identifier |
-| `fullName` | `+` | `String` | Not Null | User's legal full name |
-| `email` | `+` | `String` | **Unique**, Not Null | Login email address |
-| `passwordHash` | `+` | `String` | Not Null | One-way bcrypt hash (60 chars) |
-| `role` | `+` | `Role` | Default: `STUDENT` | Enum (`STUDENT`, `DOCTOR`, `ADMIN`) |
-| `isActive` | `+` | `Boolean`| Default: `true` | Allows deactivating users |
-| `department` | `+` | `String?`| Optional | E.g., "Computer Science" |
-| `studentNumber` | `+` | `String?`| **Unique**, Optional | Unique student ID card number |
-| `employeeNumber`| `+` | `String?`| **Unique**, Optional | Unique doctor/staff ID number |
-| `createdAt` | `+` | `DateTime` | Default: `now()` | Registration audit timestamp |
-| `updatedAt` | `+` | `DateTime` | Auto-updated | Profile last-modified timestamp |
+| Enum | Values |
+| :--- | :--- |
+| `Role` | `STUDENT`, `DOCTOR`, `ADMIN` |
+| `CourseStatus` | `ACTIVE`, `ARCHIVED` |
+| `EnrollmentStatus` | `ENROLLED`, `DROPPED`, `COMPLETED`, `WAITLISTED` |
+| `QuizStatus` | `DRAFT`, `PUBLISHED`, `CLOSED` |
+| `QuestionType` | `MCQ_SINGLE`, `MCQ_MULTI`, `TRUE_FALSE`, `SHORT_ANSWER`, `NUMERICAL`, `ESSAY`, `MATCHING`, `FILL_BLANK` |
+| `AttemptStatus` | `IN_PROGRESS`, `SUBMITTED`, `PENDING_GRADING`, `GRADED`, `EXPIRED` |
+| `GradingMethod` | `HIGHEST`, `AVERAGE`, `FIRST`, `LAST` |
+| `ReviewVisibility` | `IMMEDIATE`, `AFTER_SUBMIT`, `AFTER_CLOSE`, `MANUAL_RELEASE`, `NEVER` |
+| `AuditAction` | `LOGIN`, `LOGIN_FAILED`, `USER_CREATED`, `USER_DEACTIVATED`, `COURSE_ARCHIVED`, `ROLE_CHANGED` |
 
 ---
 
-### 📅 `Semester`
-| Attribute | Visibility | Data Type | Key / Constraint | Description |
-| :--- | :---: | :--- | :--- | :--- |
-| `id` | `+` | `Int` | **PK**, Auto-increment | Unique semester identifier |
-| `name` | `+` | `String` | Not Null | E.g. "Fall 2026", "Spring 2027" |
-| `startDate` | `+` | `DateTime` | Not Null | Semester opening date |
-| `endDate` | `+` | `DateTime` | Not Null | Semester closing date |
-| `isActive` | `+` | `Boolean` | Default: `false` | Marks the current active term |
-| `registrationOpen`| `+`| `Boolean` | Default: `false` | Controls whether registration is open |
+## 3. Domain Modules Mapping
 
----
-
-### 📚 `Course`
-| Attribute | Visibility | Data Type | Key / Constraint | Description |
-| :--- | :---: | :--- | :--- | :--- |
-| `id` | `+` | `Int` | **PK**, Auto-increment | Unique course record ID |
-| `courseName` | `+` | `String` | Not Null | Title (e.g. "Software Engineering") |
-| `courseCode` | `+` | `String` | **Unique**, Not Null | Catalog code (e.g. "CS301") |
-| `description` | `+` | `String?` | Optional | Syllabus overview |
-| `capacity` | `+` | `Int` | Default: `30` | Maximum student capacity |
-| `status` | `+` | `CourseStatus`| Default: `ACTIVE`| `ACTIVE` or `ARCHIVED` |
-| `semesterId` | `+` | `Int?` | **FK** $\rightarrow$ `Semester.id` | Academic semester assignment |
-| `doctorId` | `+` | `Int?` | **FK** $\rightarrow$ `User.id` | Assigned instructor (`role=DOCTOR`) |
-
----
-
-### 📝 `Enrollment` (Junction Entity)
-| Attribute | Visibility | Data Type | Key / Constraint | Description |
-| :--- | :---: | :--- | :--- | :--- |
-| `id` | `+` | `Int` | **PK**, Auto-increment | Unique enrollment transaction ID |
-| `studentId` | `+` | `Int` | **FK** $\rightarrow$ `User.id` | Enrolled student ID |
-| `courseId` | `+` | `Int` | **FK** $\rightarrow$ `Course.id` | Registered course ID |
-| `status` | `+` | `EnrollmentStatus`| Default: `ENROLLED` | `ENROLLED`, `DROPPED`, `COMPLETED` |
-| `enrollmentDate`| `+`| `DateTime` | Default: `now()` | Timestamp of registration |
-| *(Index)* | | | **Unique(`studentId`, `courseId`)** | Prevents duplicate enrollments |
-
----
-
-### 📁 `CourseMaterial`
-| Attribute | Visibility | Data Type | Key / Constraint | Description |
-| :--- | :---: | :--- | :--- | :--- |
-| `id` | `+` | `Int` | **PK**, Auto-increment | Unique material ID |
-| `title` | `+` | `String` | Not Null | Display name (e.g. "Lecture 1: Intro") |
-| `fileName` | `+` | `String` | Not Null | Actual disk/storage filename |
-| `filePath` | `+` | `String` | Not Null | Storage path or cloud object key |
-| `fileType` | `+` | `String` | Not Null | MIME type / extension (`pdf`, `pptx`) |
-| `fileSize` | `+` | `Int` | Not Null | Size in bytes |
-| `courseId` | `+` | `Int` | **FK** $\rightarrow$ `Course.id` | Associated course |
-| `uploadedById`| `+` | `Int` | **FK** $\rightarrow$ `User.id` | Uploading instructor |
-
----
-
-### 📢 `Announcement`
-| Attribute | Visibility | Data Type | Key / Constraint | Description |
-| :--- | :---: | :--- | :--- | :--- |
-| `id` | `+` | `Int` | **PK**, Auto-increment | Unique announcement ID |
-| `title` | `+` | `String` | Not Null | Headline |
-| `content` | `+` | `String` | Not Null | Full announcement text |
-| `courseId` | `+` | `Int?` | **FK** $\rightarrow$ `Course.id` (Nullable)| Null = University broadcast |
-| `createdById` | `+` | `Int` | **FK** $\rightarrow$ `User.id` | Author user ID |
-
----
-
-### ⏱️ Assessment Cluster (`Quiz`, `Question`, `Attempt`)
-
-#### `Quiz`
-| Attribute | Data Type | Key / Constraint | Description |
-| :--- | :--- | :--- | :--- |
-| `id` | `Int` | **PK** | Unique quiz ID |
-| `title` | `String` | Not Null | Quiz name (e.g. "Midterm Quiz 1") |
-| `durationMinutes` | `Int` | Not Null | Countdown timer limit in minutes |
-| `totalMarks` | `Float` | Default: `100` | Sum of all question marks |
-| `startDate` | `DateTime` | Not Null | When students can start taking it |
-| `endDate` | `DateTime` | Not Null | Hard submission deadline |
-| `status` | `QuizStatus` | Default: `DRAFT` | `DRAFT`, `PUBLISHED`, `CLOSED` |
-| `courseId` | `Int` | **FK** $\rightarrow$ `Course.id` | Associated course |
-| `createdById` | `Int` | **FK** $\rightarrow$ `User.id` | Author doctor |
-
-#### `Question`
-| Attribute | Data Type | Key / Constraint | Description |
-| :--- | :--- | :--- | :--- |
-| `id` | `Int` | **PK** | Unique question ID |
-| `quizId` | `Int` | **FK** $\rightarrow$ `Quiz.id` | Parent quiz |
-| `questionText` | `String` | Not Null | Prompt (e.g. "What is an index?") |
-| `questionType` | `QuestionType` | Default: `MCQ` | `MCQ` or `TRUE_FALSE` |
-| `marks` | `Float` | Default: `1` | Point weight for this question |
-| `orderIndex` | `Int` | Default: `0` | Question display sequence |
-
-#### `QuestionOption`
-| Attribute | Data Type | Key / Constraint | Description |
-| :--- | :--- | :--- | :--- |
-| `id` | `Int` | **PK** | Unique option ID |
-| `questionId` | `Int` | **FK** $\rightarrow$ `Question.id` | Parent question |
-| `optionText` | `String` | Not Null | Choice text |
-| `isCorrect` | `Boolean` | Default: `false` | True for the correct answer |
-
-#### `QuizAttempt`
-| Attribute | Data Type | Key / Constraint | Description |
-| :--- | :--- | :--- | :--- |
-| `id` | `Int` | **PK** | Unique attempt record |
-| `quizId` | `Int` | **FK** $\rightarrow$ `Quiz.id` | Attempted assessment |
-| `studentId` | `Int` | **FK** $\rightarrow$ `User.id` | Student taking the quiz |
-| `startedAt` | `DateTime` | Default: `now()` | Attempt start timestamp |
-| `submittedAt` | `DateTime?` | Optional | Completion timestamp |
-| `score` | `Float?` | Optional | Auto-calculated score |
-| `status` | `AttemptStatus`| Default: `IN_PROGRESS` | `IN_PROGRESS`, `SUBMITTED`, `GRADED` |
-| `isReleased` | `Boolean` | Default: `false` | When true, student can view results |
-
-#### `StudentAnswer`
-| Attribute | Data Type | Key / Constraint | Description |
-| :--- | :--- | :--- | :--- |
-| `id` | `Int` | **PK** | Answer record ID |
-| `attemptId` | `Int` | **FK** $\rightarrow$ `QuizAttempt.id` | Parent attempt |
-| `questionId` | `Int` | **FK** $\rightarrow$ `Question.id` | Question answered |
-| `selectedOptionId`| `Int?` | **FK** $\rightarrow$ `QuestionOption.id`| Selected MCQ choice |
-| `isCorrect` | `Boolean` | Default: `false` | Result of auto-grading |
-| `awardedMarks` | `Float` | Default: `0` | Calculated points earned |
-| *(Index)* | | **Unique(`attemptId`, `questionId`)** | One answer per question per attempt |
-
----
-
-## 3. Relationship Multiplicities Summary
-
-| Origin Entity | Multiplicity | Target Entity | Relationship Type | Meaning |
-| :--- | :---: | :--- | :---: | :--- |
-| `Semester` | `1` to `0..*` | `Course` | One-to-Many | A semester offers 0 or more courses. |
-| `User (Doctor)` | `1` to `0..*` | `Course` | One-to-Many | A doctor instructs 0 or more courses. |
-| `User (Student)` | `1` to `0..*` | `Enrollment` | One-to-Many | A student has multiple enrollment records. |
-| `Course` | `1` to `0..*` | `Enrollment` | One-to-Many | A course has multiple enrolled students. |
-| `Course` | `1` to `0..*` | `CourseMaterial`| Composition (`*--`) | Materials cannot exist without a course. |
-| `Course` | `1` to `0..*` | `Quiz` | Composition (`*--`) | Quizzes belong strictly to a course. |
-| `Quiz` | `1` to `1..*` | `Question` | Composition (`*--`) | A quiz contains 1 or more questions. |
-| `Question` | `1` to `2..*` | `QuestionOption`| Composition (`*--`) | An MCQ question has 2 or more options. |
-| `QuizAttempt` | `1` to `1..*` | `StudentAnswer` | Composition (`*--`) | An attempt records answers for questions. |
-| `User` | `1` to `0..*` | `Notification` | Composition (`*--`) | Notifications are tied to a recipient user. |
-
+| Domain | Prisma Models | Key Backend Files |
+| :--- | :--- | :--- |
+| **Auth & Security** | `User`, `AuditLog` | `auth.routes.js`, `auth.middleware.js`, `rateLimiter.js`, `auditLog.controller.js`, `auditLogService.js` |
+| **Administration** | `User`, `Semester`, `Room`, `Course` | `user.controller.js`, `course.controller.js`, `course.service.js`, `admin.routes.js` |
+| **Enrollment & Grades** | `Enrollment`, `Notification` | `enrollment.controller.js`, `enrollment.service.js` |
+| **Materials & Comms** | `CourseMaterial`, `Announcement`, `Notification` | `backend/server.js` |
+| **Assignments** | `Assignment`, `Submission` | `assignment.controller.js`, `assignment.service.js` |
+| **Quiz System** | `Quiz`, `QuestionCategory`, `Question`, `QuestionOption`, `QuizQuestion`, `QuizAttempt`, `AttemptQuestion`, `StudentAnswer` | `quiz.controller.js`, `quiz.service.js` |
