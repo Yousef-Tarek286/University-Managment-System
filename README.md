@@ -100,7 +100,7 @@ npm run build
 ## Documentation
 
 - [Software Requirements Specification (SRS)](docs/SRS.md)
-- [UML & System Design Diagrams](docs/UML_DIAGRAMS.md) (Architecture, Use Case, Sequence, ERD)
+- [UML & System Design Diagrams (Combined)](docs/UML_DIAGRAMS.md) | [Individual Diagrams Index](docs/diagrams/README.md)
 - [Class Diagram (Markdown)](docs/CLASS_DIAGRAM.md) | [Class Diagram (HTML)](docs/class_diagram.html)
 - [Quality Management Tool & Plan](docs/QUALITY_MANAGEMENT.md)
 - [Milestones & Scrum Meeting Notes](docs/MILESTONES_AND_SCRUM_NOTES.md)
