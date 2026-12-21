@@ -7,7 +7,9 @@ import AnnouncementFeed from "../components/announcements/AnnouncementFeed";
 import LoadingSpinner from "../components/layout/common/LoadingSpinner";
 import { useAuth } from "../context/AuthContext";
 import { getMyCourses, getMyGrades } from "../services/enrollmentService";
+import { getMyGpaReport } from "../services/gpaService";
 import type { EnrolledCourse, StudentGradesOverview } from "../types/course";
+import type { StudentGpaReport } from "../types/gpa";
 import "./Dashboard.css";
 
 function StudentDashboard() {
@@ -16,6 +18,7 @@ function StudentDashboard() {
 
   const [courses, setCourses] = useState<EnrolledCourse[]>([]);
   const [grades, setGrades] = useState<StudentGradesOverview | null>(null);
+  const [gpa, setGpa] = useState<StudentGpaReport | null>(null);
   const [expandedCourseId, setExpandedCourseId] = useState<number | null>(null);
   const [loadingCourses, setLoadingCourses] = useState(true);
 
@@ -24,11 +27,13 @@ function StudentDashboard() {
     Promise.all([
       getMyCourses().catch(() => []),
       getMyGrades().catch(() => null),
+      getMyGpaReport().catch(() => null),
     ])
-      .then(([coursesData, gradesData]) => {
+      .then(([coursesData, gradesData, gpaData]) => {
         if (!cancelled) {
           setCourses(coursesData);
           setGrades(gradesData);
+          setGpa(gpaData);
         }
       })
       .finally(() => {
@@ -55,6 +60,9 @@ function StudentDashboard() {
             </p>
           </div>
           <div className="page-header-actions">
+            <Link to="/gpa" className="btn btn-secondary btn-link">
+              GPA &amp; Grades
+            </Link>
             <Link to="/my-courses" className="btn btn-secondary btn-link">
               My Courses
             </Link>
@@ -79,6 +87,22 @@ function StudentDashboard() {
               {loadingCourses ? "—" : semesterCount}
             </span>
             <p className="metric-note">Distinct terms across your courses</p>
+          </div>
+
+          <div className="metric-card">
+            <span className="metric-label">Cumulative GPA (CGPA)</span>
+            <span className="metric-value accent-navy">
+              {loadingCourses
+                ? "—"
+                : gpa?.cumulativeGpa !== null && gpa?.cumulativeGpa !== undefined
+                  ? gpa.cumulativeGpa.toFixed(2)
+                  : "—"}
+            </span>
+            <p className="metric-note">
+              {gpa?.academicStanding?.label && gpa.cumulativeGpa !== null
+                ? `${gpa.academicStanding.label} · ${gpa.totalCompletedCredits} completed credits`
+                : "Published course grades determine your GPA"}
+            </p>
           </div>
 
           <div className="metric-card">

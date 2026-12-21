@@ -21,6 +21,8 @@ import QuizAttemptPage from "./pages/QuizAttemptPage";
 import QuizReviewPage from "./pages/QuizReviewPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import AuditLogsPage from "./pages/AuditLogsPage";
+import GpaPage from "./pages/GpaPage";
+import AdminGpaSettingsPage from "./pages/AdminGpaSettingsPage";
 
 function HomeRedirect() {
   const { user, isLoading } = useAuth();
@@ -88,6 +90,7 @@ function App() {
             {/* Student-only routes */}
             <Route element={<ProtectedRoute allowedRoles={["STUDENT"]} />}>
               <Route path="/my-courses" element={<MyCoursesPage />} />
+              <Route path="/gpa" element={<GpaPage />} />
             </Route>
 
             {/* Admin-only routes */}
@@ -95,6 +98,7 @@ function App() {
               <Route path="/admin/courses" element={<AdminCoursesPage />} />
               <Route path="/admin/users" element={<AdminUsersPage />} />
               <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
+              <Route path="/admin/gpa" element={<AdminGpaSettingsPage />} />
             </Route>
 
             {/* Doctor-only routes */}
