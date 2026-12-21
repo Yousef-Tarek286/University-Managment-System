@@ -13,7 +13,7 @@
 This document specifies the functional requirements, non-functional requirements, Role-Based Access Control (RBAC) matrix, data model summary, and REST API contract for **UniPortal**, a full-stack University Learning Management & Academic Portal.
 
 ### 1.2 Scope
-UniPortal centralizes university academic workflows across three roles (**Student**, **Doctor**, and **Admin**), including course scheduling and enrollment, waitlists, materials, announcements, notifications, academic calendar, assignments, a Moodle-inspired quiz engine with automated grading, student grades overview, and security audit logging.
+UniPortal centralizes university academic workflows across three roles (**Student**, **Doctor**, and **Admin**), including course scheduling and enrollment, waitlists, materials, announcements, notifications, academic calendar, assignments, a Moodle-inspired quiz engine with automated grading, student grades overview, a full **GPA & Academic Performance System**, and security audit logging.
 
 ---
 
@@ -68,6 +68,15 @@ UniPortal centralizes university academic workflows across three roles (**Studen
 - **FR-QUIZ-05:** Grading is executed strictly on the backend (never trusting client scores), with partial credit for objective multi-part types, manual essay grading, regrading, and answer-key redaction during active attempts.
 - **FR-QUIZ-06:** Doctors can view quiz reports, filter attempts, inspect question-level performance, and export results to CSV.
 
+### 2.9 GPA & Academic Performance System
+- **FR-GPA-01:** Each credit-bearing course defines `creditHours` (default `3`, validated `1–12`); Labs and Tutorials do not double-count credit hours.
+- **FR-GPA-02:** Calculates **Semester GPA** and **Cumulative GPA (CGPA)** strictly on the backend using $\sum(\text{Grade Points} \times \text{Credit Hours}) / \sum(\text{Credit Hours})$ — never by averaging semester GPAs.
+- **FR-GPA-03:** Excludes unpublished/draft grades and courses without final grades from student-facing GPA calculations.
+- **FR-GPA-04:** Supports configurable 12-band 4.0 grading scale (`A: 93–100 → 4.0` through `F: 0–59 → 0.0`), minimum passing grade, failed-course inclusion toggle, included enrollment statuses, academic standing thresholds (`Excellent`, `Very Good`, `Good`, `Academic Warning`), and repeated-course policies (`REPLACE_LATEST`, `REPLACE_HIGHEST`, `COUNT_BOTH`).
+- **FR-GPA-05:** Doctors (for their own courses) and Admins manage final course grades via the **Gradebook** tab (Save Draft, Publish, Update, Publish All Drafts), triggering student notifications and `AuditLog` entries (`GRADE_UPDATED`, `GRADE_PUBLISHED`).
+- **FR-GPA-06:** Students view their GPA dashboard (`/gpa`) featuring KPI cards, 0.00–4.00 visual progress indicator, semester trend line chart, semester selector with detailed course grade table and totals, clickable Academic Performance History table, and active Grading Scale reference.
+- **FR-GPA-07:** Admins manage GPA settings and policies (`/admin/gpa`), recalculate stored letter grades/points across all enrollments, inspect student transcripts, and perform audited grade overrides (`GPA_POLICY_UPDATED`, `GRADE_PUBLISHED`).
+
 ---
 
 ## 3. Non-Functional Requirements
@@ -99,13 +108,16 @@ UniPortal centralizes university academic workflows across three roles (**Studen
 | Manage Users, Semesters, Rooms & Courses | ❌ | ❌ | ✅ |
 | Assign / Switch Course Doctor | ❌ | ❌ | ✅ |
 | View Admin Audit Logs | ❌ | ❌ | ✅ |
+| View Own GPA Dashboard & Transcript | ✅ | ❌ | ❌ |
+| Enter / Publish Course Final Grades (Gradebook) | ❌ | ✅ (own courses) | ✅ |
+| Configure GPA Policy, Recalculate & Override Grades | ❌ | ❌ | ✅ |
 
 ---
 
 ## 5. Data Model Summary
 
 Defined in [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma):
-- **Core:** `User`, `Semester`, `Room`, `Course`, `Enrollment`, `CourseMaterial`, `Announcement`, `Notification`, `AuditLog`
+- **Core:** `User`, `Semester`, `Room`, `Course` (incl. `creditHours`), `Enrollment` (incl. final published grade fields), `CourseMaterial`, `Announcement`, `Notification`, `AuditLog`, `GpaPolicy`
 - **Assignments:** `Assignment`, `Submission`
 - **Quizzes:** `Quiz`, `QuestionCategory`, `Question`, `QuestionOption`, `QuizQuestion`, `QuizAttempt`, `AttemptQuestion`, `StudentAnswer`
 
@@ -113,14 +125,33 @@ Defined in [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma):
 
 ## 6. REST API Summary
 
-- **Auth:** `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password`
+- **Auth:** `POST /api/auth/login`, `GET /api/auth/me`, `PUT /api/auth/change-password`
 - **Users:** `GET /api/users`, `POST /api/users`, `PATCH /api/users/:id/status`, avatar upload/delete endpoints
 - **Admin Audit Logs:** `GET /api/admin/audit-logs`
 - **Semesters & Courses:** `GET/POST /api/semesters`, `GET/POST /api/courses`, `PATCH /api/courses/:id/doctor`, `PATCH /api/courses/:id/archive`, rooms endpoint
 - **Enrollments, Waitlist & Grades:** `POST /api/enrollments`, `DELETE /api/enrollments/:courseId`, `GET /api/enrollments/my-courses`, `GET /api/enrollments/grades`, `POST/DELETE /api/courses/:id/waitlist`
+- **GPA & Gradebook:** `GET /api/gpa/me`, `GET /api/gpa/policy`, `GET /api/gpa/courses/:courseId/gradebook`, `PUT /api/gpa/courses/:courseId/students/:studentId/grade`, `POST /api/gpa/courses/:courseId/publish-all`, `GET /api/gpa/admin/students`, `GET /api/gpa/admin/students/:studentId`, `PUT /api/gpa/admin/policy`, `POST /api/gpa/admin/recalculate`
 - **Materials:** `POST /api/courses/:id/materials`, `GET /api/courses/:id/materials`, `GET /api/materials/:id/download`, `DELETE /api/materials/:id`
 - **Announcements:** `POST /api/announcements`, `GET /api/courses/:id/announcements`, `GET /api/announcements/feed`
 - **Notifications:** `GET /api/notifications`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all`
 - **Calendar:** `GET /api/calendar/events`
 - **Assignments:** `POST/GET /api/courses/:id/assignments`, `POST /api/assignments/:id/submissions`, grading endpoints
 - **Quizzes & Question Bank:** Quiz CRUD/publish/preview/close, Question Bank & Categories CRUD, `POST /api/quizzes/:id/attempts`, autosave, submit, manual essay grading, regrading, reports, and CSV export
+
+---
+
+## 7. Verification & Measurement
+
+- **Automated Backend Tests (`node --test` + `esmock`):** Unit and route tests covering Auth, Users, Courses, Enrollments, Notifications/Calendar, Assignments, Quizzes (validation, grading, security), Waitlist & Grade Aggregation, Admin Audit Logs, Rate Limiting, Course Doctor Assignment, and GPA Engine/Policies.
+- **Static & Build Verification (GitHub Actions):** `npx prisma generate --config prisma7.config.ts`, `node --check server.js`, `npm test`, `npx tsc -b`, and `npm run build` on every PR and push to `main`.
+- **Cloud Verification:** Live deployment on Azure App Service (`HTTP 200`) synced with Azure Database for PostgreSQL Flexible Server.
+
+---
+
+## 8. Deferred / Future Enhancements (vs. Initial Long-Term Spec)
+
+Compared against the initial long-term vision in [`PROJECT_SPECIFICATION.md`](PROJECT_SPECIFICATION.md), the following items were intentionally scoped out of Phases 1–2:
+- **Teaching Assistant (TA) role** (`AUTH-06`, `ADM-04`, `ADM-09`): Simplified to 3 core roles (`STUDENT`, `DOCTOR`, `ADMIN`).
+- **Attendance tracking** (`INS-08`, `INS-09`): Planned for a future release.
+- **Financial balance & fees** (`STU-19`): Out of academic LMS scope for Phases 1–2.
+- **Backend TypeScript migration:** Frontend uses TypeScript strictly; backend uses modular ESM JavaScript verified with `node --check` and automated tests.

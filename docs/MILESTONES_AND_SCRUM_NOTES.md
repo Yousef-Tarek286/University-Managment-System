@@ -4,6 +4,11 @@
 **Team:** Yousef Tarek, Mohamed Osama, Mohamed Ahmed  
 **Methodology:** Agile / Scrum (4 Sprints across Phase 1 & Phase 2)
 
+Each sprint below explicitly documents three items:
+1. **What We Finished Since the Last Meeting**
+2. **Problems Faced & How We Fixed Them**
+3. **New Work Distributed (Everyone's Part)**
+
 ---
 
 ## 1. Project Milestones
@@ -13,132 +18,91 @@
 | **M1 — Phase 1 Core MVP** | 2026-11-27 – 2026-11-30 | Completed | JWT Auth & `AuthContext` (PR #1), Shared Layout & Theme (PR #2), User Profile & Admin Controls (PR #6, #22), Student Course Registration & Enrollment, Doctor Rosters, Dashboards (PR #25), UI Integration (PR #27) |
 | **M2 — Cloud Migration & CI/CD** | 2026-12-07 – 2026-12-10 | Completed | Azure PostgreSQL, Blob Storage & App Service migration (PR #38, #39), GitHub Actions `ci-cd.yml`, Initial Quizzes (PR #40), Auto-incrementing User IDs (PR #43), Calendar, Notifications & SRS (PR #42) |
 | **M3 — Phase 2 Core Features** | 2026-12-11 – 2026-12-15 | Completed | Assignments & Submissions + Unit Tests (PR #46), Moodle-Inspired Quiz System & Question Bank (PR #47), Course Waitlist & Grades Overview (PR #49), UI Unification & Dark Mode Polish (PR #50), Admin Doctor Assignment & Account Removal Fix (PR #51) |
-| **M4 — Security, QA & Final Handover** | 2026-12-16 – 2026-12-19 | Completed | Audit Logs & Auth Rate Limiting (PR #52), Authenticated Notification System & `/notifications` page (PR #53), CI workflow cleanup (`tests2.yml` removal), Live Azure DB sync, Admin Audit Logs sidebar link, Updated `README.md`, `SRS.md`, `UML_DIAGRAMS.md`, and `CLASS_DIAGRAM.md` |
+| **M4 — Security, QA, GPA & Handover** | 2026-12-16 – 2026-12-21 | Completed | Audit Logs & Auth Rate Limiting (PR #52), Authenticated Notification System & `/notifications` page (PR #53), CI workflow cleanup (`tests2.yml`), Admin Audit Logs sidebar link, Expanded Backend Test Suite (`testing`), Updated Documentation (`documentation`), Complete **GPA & Academic Performance System** (`GPA`) |
 
 ---
 
 ## 2. Sprint 1 — Phase 1 MVP & Foundations (2026-11-27 – 2026-11-30)
 
-### Sprint Planning (2026-11-27)
-- **Sprint Goal:** Deliver a working Phase 1 MVP with authentication, role-based dashboards, course registration, materials, and announcements.
-- **Commitments:**
-  - **Mohamed Osama:** JWT authentication, `AuthContext`, profile management, admin user controls.
-  - **Yousef Tarek:** Semesters, courses, enrollment & registration logic, doctor rosters.
-  - **Mohamed Ahmed:** `MainLayout`, shared UI components, dashboards, course materials & announcements.
+### 1. What We Finished Since the Last Meeting
+- Completed initial project kickoff, finalized the tech stack (**React + TypeScript + Vite**, **Node.js + Express + Prisma**, **PostgreSQL**), and established the shared canonical `schema.prisma` so all three members could work in parallel.
+- Set up the GitHub repository, feature-branch workflow, and Phase 1 task distribution (`docs/TASK_DISTRIBUTION.md`).
 
-### Mid-Sprint Standup Summary (2026-11-28)
-- **Yousef Tarek:**
-  - *Done:* Aligned enrollment module to ESM; resolved merge conflicts in `server.js` and `feature/doctor-courses-roster`.
-  - *Next:* Finalize student course registration (`STU-03`) and capacity checks.
-  - *Blockers:* Minor merge conflicts in `App.tsx` and `CourseDetailsPage.tsx` after shared layout merge — resolved together with Mohamed Ahmed.
-- **Mohamed Osama:**
-  - *Done:* Merged Login/Auth PR #1 and finished JWT middleware.
-  - *Next:* Open PR #6 for user profile management and password changes.
-  - *Blockers:* None.
-- **Mohamed Ahmed:**
-  - *Done:* Merged `shared-layout` PR #2 with light/dark mode toggle.
-  - *Next:* Complete `StudentDashboard` and `DoctorDashboard` summaries.
-  - *Blockers:* Waiting for final `useAuth` shape from PR #1 (resolved same day).
+### 2. Problems Faced & How We Fixed Them
+- **Merge conflicts in `App.tsx` and `CourseDetailsPage.tsx`:** Occurred because multiple layout/routing PRs stayed open in parallel before rebasing. *Fix:* Resolved conflicts together and agreed to keep PRs smaller and pull `main` before opening PRs.
+- **Auth context shape mismatch:** Dashboard components waited on the final `useAuth` return type from the login PR. *Fix:* Finalized the shared `AuthContext` interface in PR #1 the same day.
+- **Module syntax mismatch in enrollment code:** One module used CommonJS while the backend runs ESM. *Fix:* Converted the enrollment module to ESM during the merge into `main`.
 
-### Sprint 1 Review (2026-11-30)
-- **Completed:** PR #1, #2, #6, #22, #25, #27 merged into `main`. All three roles can log in and navigate their core workflows.
-- **Carried Over:** Cloud hosting, automated testing, and Phase 2 interactive modules.
+### 3. New Work Distributed (Everyone's Part)
+- **Yousef Tarek (My Part):** Semesters, courses, student course registration (`STU-03`), capacity enforcement, doctor rosters, `MyCoursesPage`, and `AdminCoursesPage`.
+- **Mohamed Osama:** JWT login/auth (`AuthContext`), `authenticateToken` / `authorizeRole` middleware, `<ProtectedRoute>`, user profile management (PR #6), and admin user management (PR #22).
+- **Mohamed Ahmed:** Shared `MainLayout` & light/dark theme toggle (PR #2), `CourseDetailsPage`, course materials upload/download, announcements feed, and `StudentDashboard` / `DoctorDashboard` summaries (PR #25).
 
-### Sprint 1 Retrospective
-- **What went well:** Parallel feature branching worked smoothly; clear ownership prevented duplicated backend code.
-- **What could improve:** `App.tsx` and `server.js` accumulated merge conflicts because PRs stayed open too long before rebasing.
-- **Action Item:** Merge smaller PRs more frequently and pull `main` before opening PRs.
+*Sprint 1 Outcome:* PR #1, #2, #6, #22, #25, and #27 merged into `main`.
 
 ---
 
 ## 3. Sprint 2 — Azure Migration, CI/CD & Scheduling (2026-12-07 – 2026-12-10)
 
-### Sprint Planning (2026-12-07)
-- **Sprint Goal:** Move database and hosting to Azure, automate builds/deployments with GitHub Actions, and start Phase 2 features.
-- **Commitments:**
-  - **Yousef Tarek:** Azure migration (`azure-migration`), `ci-cd.yml` workflow, initial Quizzes & Assessments feature, auto-incrementing user IDs.
-  - **Mohamed Ahmed:** Academic calendar, initial notifications center, SRS & Phase 2 documentation.
-  - **Mohamed Osama:** Begin Assignments & Submissions backend design.
+### 1. What We Finished Since the Last Meeting
+- Finished and merged the full **Phase 1 Core MVP** (PR #1, #2, #6, #22, #25, #27): all three roles could log in, browse courses, register, upload materials, and post announcements locally.
 
-### Standup Highlights (2026-12-08)
-- **Yousef Tarek:**
-  - *Done:* Azure PostgreSQL Flexible Server and App Service configured; PR #38/#39 merged for CI/CD; PR #40 merged for initial quizzes.
-  - *Next:* Improve account creation (`admin_control`) with auto-generated `STU-YYYY-XXXX` / `DOC-YYYY-XXXX` IDs, department dropdown, and password generator.
-  - *Blockers:* Azure firewall blocked local dev IPs until allowed in portal; documented for team.
-- **Mohamed Ahmed:**
-  - *Done:* Implemented Academic Calendar aggregation endpoint and initial notification UI (PR #42).
-  - *Next:* Refine section-based schedule UX and fix course details integration.
-  - *Blockers:* Local `prisma generate` mismatch on `avatarUrl` after pulling `main` — resolved by regenerating Prisma client.
-- **Mohamed Osama:**
-  - *Done:* Finalized `Assignment` and `Submission` Prisma schema design.
-  - *Next:* Build controller/service layer and unit tests using `node --test` and `esmock`.
-  - *Blockers:* None.
+### 2. Problems Faced & How We Fixed Them
+- **Azure PostgreSQL firewall blocked local dev IPs:** Developers received `500 Internal Server Error` on login. *Fix:* Whitelisted developer IPs in the Azure Portal firewall rules and documented the setup.
+- **Azure Static Web Apps deployment blocked by policy:** Could not create a Static Web App under the student subscription policy. *Fix:* Configured Express in `backend/server.js` to serve the built Vite frontend from `backend/public` on **Azure App Service** inside `ci-cd.yml`.
+- **Local Prisma client mismatch (`avatarUrl` errors):** After pulling `main`, local Prisma clients didn't match the updated schema. *Fix:* Standardized running `npx prisma generate --config prisma7.config.ts` and enforced it inside GitHub Actions workflows.
+- **Duplicate/manual student & employee numbers:** Admins could accidentally assign duplicate IDs. *Fix:* Implemented auto-incrementing year-based IDs (`STU-YYYY-XXXX` / `DOC-YYYY-XXXX`), department dropdown, and password generator.
 
-### Sprint 2 Review (2026-12-09)
-- **Completed:** PR #38, #39, #40, #42, and #43 merged. App Service live deployment pipeline operational.
-- **Notes:** Decided to standardize Prisma 7 CLI invocations with `--config prisma7.config.ts`.
+### 3. New Work Distributed (Everyone's Part)
+- **Yousef Tarek (My Part):** Azure migration & GitHub Actions `ci-cd.yml` pipeline (PR #38, #39), initial Quizzes & Assessments feature (PR #40), and auto-incrementing user IDs + improved account creation (PR #43).
+- **Mohamed Ahmed:** Academic Calendar aggregation endpoint & UI, initial Notifications Center, and initial SRS docs (PR #42).
+- **Mohamed Osama:** Design `Assignment` and `Submission` Prisma schema and plan unit testing setup (`node --test` + `esmock`).
 
-### Sprint 2 Retrospective
-- **What went well:** Moving to Azure caught environment and SSL configuration issues early.
-- **What could improve:** Remind teammates to run `npx prisma generate --config prisma7.config.ts` and `db push` whenever schema changes merge.
-- **Action Item:** Enforce `prisma generate` inside all GitHub Actions workflows.
+*Sprint 2 Outcome:* PR #38, #39, #40, #42, and #43 merged. Live Azure deployment pipeline operational.
 
 ---
 
 ## 4. Sprint 3 — Phase 2 Core Features & Testing (2026-12-11 – 2026-12-15)
 
-### Sprint Planning (2026-12-11)
-- **Sprint Goal:** Complete all major Phase 2 academic features with automated backend tests and unified UI design.
-- **Commitments:**
-  - **Mohamed Osama:** Assignments & Submissions with unit tests (PR #46).
-  - **Yousef Tarek:** Full Moodle-inspired Quiz System & Question Bank (PR #47), Course Waitlist & Grades Overview (PR #49), UI polish (PR #50), Admin course doctor reassignment & user directory cleanup (PR #51).
-  - **Mohamed Ahmed:** Review notification bugs and prepare Phase 2 project management docs.
+### 1. What We Finished Since the Last Meeting
+- Azure PostgreSQL, Blob Storage, App Service, and GitHub Actions `ci-cd.yml` were live.
+- Initial Quizzes, Academic Calendar, Notifications UI, auto-incrementing IDs, and section-based scheduling were merged to `main`.
 
-### Standup Highlights (2026-12-13)
-- **Mohamed Osama:**
-  - *Done:* PR #46 merged with `Assignment`/`Submission` endpoints and `assignment.controller.test.js` / `assignment.service.test.js`.
-  - *Next:* Start Security Hardening (`AuditLog` model + `express-rate-limit`).
-  - *Blockers:* None.
-- **Yousef Tarek:**
-  - *Done:* PR #47 merged (8 question types, Question Bank, autosave, server-side grading, manual essay grading, analytics & CSV export) and synced to Azure PostgreSQL. PR #49 merged (Waitlist with `FOR UPDATE` locking + Grades Overview).
-  - *Next:* Unify light/dark design tokens across all new pages (PR #50) and add inline Doctor assignment dropdown on `AdminCoursesPage` (PR #51).
-  - *Blockers:* None.
-- **Mohamed Ahmed:**
-  - *Done:* Identified that `/api/notifications` routes were registered after `errorHandler` and lacked `authenticateToken`.
-  - *Next:* Fix notification routes, auto-create notifications on announcements, and build `/notifications` page.
-  - *Blockers:* None.
+### 2. Problems Faced & How We Fixed Them
+- **Visual drift on newly added pages:** Some new pages didn't use shared CSS design tokens and broke in dark mode. *Fix:* Unified all pages and components under UniPortal light/dark tokens in PR #50.
+- **Notification routes registered after `errorHandler` & missing auth:** Discovered `/api/notifications` lacked `authenticateToken` and trusted `?userId=`. *Fix:* Scoped fix for Sprint 4 (PR #53).
+- **Cluttered test courses on Azure DB & pre-section courses:** Over 20 old test courses accumulated. *Fix:* Cleaned up Azure PostgreSQL and rebuilt remaining courses with proper Lecture/Lab/Tutorial section scheduling.
+- **Deactivated users still visible & duplicate Delete buttons:** Admin User Directory showed deactivated accounts and two remove buttons. *Fix:* Hid deactivated users from active directory, blocked avatar edits on inactive users, and kept a single `Remove` button (PR #51).
 
-### Sprint 3 Review (2026-12-15)
-- **Completed:** PR #46, #47, #49, #50, and #51 merged. Test suite grew significantly with automated quiz grading, security, waitlist, and doctor-assignment tests. Cleaned up old test courses in Azure PostgreSQL.
+### 3. New Work Distributed (Everyone's Part)
+- **Yousef Tarek (My Part):** Full Moodle-inspired Quiz System & Question Bank (8 question types, autosave, server-side grading, analytics, CSV export — PR #47), Course Waitlist with `FOR UPDATE` locking & Grades Overview (PR #49), UI polish & dark mode unification (PR #50), and Admin course doctor reassignment + User Directory cleanup (PR #51).
+- **Mohamed Osama:** Assignments & Student Submissions with unit tests (`assignment.controller.test.js`, `assignment.service.test.js` — PR #46), and begin Security Hardening (`AuditLog` + rate limiting).
+- **Mohamed Ahmed:** Fix notification backend routing/security and build a dedicated `/notifications` page.
 
-### Sprint 3 Retrospective
-- **What went well:** Using `node --test` + `esmock` made backend tests fast and runnable without hitting a live database.
-- **What could improve:** Some newly added pages initially bypassed shared CSS tokens; PR #50 resolved the visual drift.
-- **Action Item:** Always use the shared `api` client and theme tokens for new UI components.
+*Sprint 3 Outcome:* PR #46, #47, #49, #50, and #51 merged cleanly into `main`.
 
 ---
 
-## 5. Sprint 4 — Security Hardening, QA & Handover (2026-12-16 – 2026-12-19)
+## 5. Sprint 4 — Security Hardening, QA, GPA & Final Handover (2026-12-16 – 2026-12-21)
 
-### Sprint Planning (2026-12-16)
-- **Sprint Goal:** Harden security, fix notification system bugs, verify CI/CD & live Azure deployment, and finalize all Phase 2 documentation.
+### 1. What We Finished Since the Last Meeting
+- Assignments & Submissions, full Moodle-inspired Quiz System, Course Waitlist & Grades Overview, UI unification, and Admin doctor assignment/user cleanup were all merged and synced to Azure PostgreSQL.
 
-### Standup Highlights (2026-12-18)
-- **Mohamed Osama:**
-  - *Done:* Opened PR #52 with `AuditLog` schema, `AuditLogsPage`, `loginLimiter` / `passwordChangeLimiter`, and 3 new test files (`adminAuditAccess.test.js`, `auditLog.test.js`, `rateLimiter.test.js`).
-  - *Review Note:* Duplicate workflow `tests2.yml` omitted `npx prisma generate --config prisma7.config.ts` and failed on `main`.
-- **Mohamed Ahmed:**
-  - *Done:* Opened PR #53 fixing `/api/notifications` middleware order, scoping queries to `req.user.id`, auto-generating announcement notifications, fixing `/api/calendar/events` field names, and adding `NotificationsPage`.
-- **Yousef Tarek:**
-  - *Done:* Reviewed & merged PR #52; removed duplicate `tests2.yml`; resolved merge conflict in `frontend/src/App.tsx` on PR #53 and merged it; verified Azure PostgreSQL schema sync and live App Service HTTP 200; added the **Audit Logs** sidebar link for admins.
-  - *Next:* Finalize `README.md`, `SRS.md`, `UML_DIAGRAMS.md`, `CLASS_DIAGRAM.md`, and Scrum notes on `documentation` branch for final review.
+### 2. Problems Faced & How We Fixed Them
+- **Duplicate CI workflow (`tests2.yml`) failed on `main`:** Added in PR #52 without `npx prisma generate --config prisma7.config.ts`. *Fix:* Removed `.github/workflows/tests2.yml` (`3326f8e`), leaving `tests.yml` and `ci-cd.yml` green.
+- **Merge conflict on PR #53 (`frontend/src/App.tsx`):** Both PR #52 and PR #53 added route imports at line 22. *Fix:* Resolved by keeping both `NotificationsPage` and `AuditLogsPage` imports (`3023115`).
+- **Missing Admin sidebar link for Audit Logs:** `/admin/audit-logs` route existed without a nav link. *Fix:* Added **Audit Logs** to `NAV_LINKS.ADMIN` in `MainLayout.tsx` (`9d60c17`).
+- **GPA dashboard failed with *"Failed to load GPA report"*:** New `GpaPolicy` table and `Enrollment` grade columns weren't pushed to Azure PostgreSQL yet. *Fix:* Ran `npx prisma db push --config prisma7.config.ts` and seeded realistic 3-semester GPA demo data (`backend/seed-gpa-demo.js`).
+- **Documentation gaps vs. grading rubric:** `README.md` lacked live URL, `SRS.md` missed Phase 2 features, only Class Diagram existed, and Phase 1 features lacked tests. *Fix:* Created `documentation` and `testing` branches to fill every gap and merged into `main`.
 
-### Sprint 4 Review & Final Handover (2026-12-19)
-- **Completed:**
-  - All feature branches merged cleanly into `main`.
-  - Live Azure App Service & PostgreSQL database verified and in sync.
-  - Complete documentation suite finalized (`README.md`, `SRS.md`, `UML_DIAGRAMS.md`, `CLASS_DIAGRAM.md`, `QUALITY_MANAGEMENT.md`, `MILESTONES_AND_SCRUM_NOTES.md`).
-- **Pre-Demo Action Items:**
-  - Run a final smoke test on the live Azure URL after merging `documentation`.
-  - Close remaining completed GitHub issues (#29, #30).
-  - Stop Azure App Service and PostgreSQL resources after grading to conserve Azure for Students credits.
+### 3. New Work Distributed (Everyone's Part)
+- **Yousef Tarek (My Part):** Reviewed & merged PR #52 and PR #53; fixed CI (`tests2.yml` removal); added Audit Logs sidebar link; expanded backend test suite (`testing` branch — Auth, Users, Courses, Enrollment, Notifications/Calendar); finalized `README.md`, `SRS.md`, `UML_DIAGRAMS.md`, `CLASS_DIAGRAM.md`, and Scrum notes (`documentation` branch); built and seeded the complete **GPA & Academic Performance System** (`GPA` branch, including `gpa.test.js`).
+- **Mohamed Osama:** Implemented Security Hardening, `AuditLog` schema, `AuditLogsPage`, auth rate limiting (`loginLimiter`, `passwordChangeLimiter`), and 3 test files (PR #52).
+- **Mohamed Ahmed:** Fixed `/api/notifications` auth/scoping/middleware order, auto-notifications on announcements, `/api/calendar/events` field names, and added `NotificationsPage` (PR #53).
+
+*Sprint 4 Outcome:* All features, tests, CI/CD, live Azure deployment, and documentation are merged into `main` and ready for Tuesday's discussion.
+
+### Final Pre-Discussion Action Items
+- Close Issue #29 (`Phase 2: Security Hardening & Admin Audit Logs`).
+- Warm up `https://ums-backend-api-b2anbecedse7ffhy.uaenorth-01.azurewebsites.net/` 2–3 minutes before presenting and run a quick smoke test across Admin, Doctor, and Student accounts.
+- Stop Azure App Service and PostgreSQL server after grading to preserve Azure for Students credits.

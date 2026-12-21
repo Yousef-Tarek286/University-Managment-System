@@ -90,6 +90,16 @@ classDiagram
         USER_DEACTIVATED
         COURSE_ARCHIVED
         ROLE_CHANGED
+        GRADE_UPDATED
+        GRADE_PUBLISHED
+        GPA_POLICY_UPDATED
+    }
+
+    class RepeatPolicy {
+        <<enumeration>>
+        REPLACE_LATEST
+        REPLACE_HIGHEST
+        COUNT_BOTH
     }
 
     %% ========================
@@ -141,6 +151,7 @@ classDiagram
         +String courseCode
         +String description
         +Int capacity
+        +Int creditHours
         +CourseStatus status
         +Int semesterId
         +Int doctorId
@@ -166,10 +177,32 @@ classDiagram
         +Int courseId
         +EnrollmentStatus status
         +DateTime enrollmentDate
+        +Float finalNumericalGrade
+        +String finalLetterGrade
+        +Float finalGradePoints
+        +Boolean isGradePublished
+        +DateTime gradePublishedAt
+        +Int gradePublishedById
+        +String gradeNotes
         +enroll() Enrollment
         +dropAndPromoteWaitlist() Enrollment
         +joinWaitlist() Enrollment
         +leaveWaitlist() void
+        +publishFinalGrade(score) Enrollment
+    }
+
+    class GpaPolicy {
+        +Int id
+        +Json gradingScale
+        +Json standingThresholds
+        +Float minPassingGrade
+        +RepeatPolicy repeatPolicy
+        +Boolean includeFailedInGpa
+        +Json includedStatuses
+        +Int updatedById
+        +DateTime updatedAt
+        +calculateGpaSummary() GpaReport
+        +recalculateAllGrades() Object
     }
 
     class CourseMaterial {
@@ -440,7 +473,8 @@ classDiagram
 | `AttemptStatus` | `IN_PROGRESS`, `SUBMITTED`, `PENDING_GRADING`, `GRADED`, `EXPIRED` |
 | `GradingMethod` | `HIGHEST`, `AVERAGE`, `FIRST`, `LAST` |
 | `ReviewVisibility` | `IMMEDIATE`, `AFTER_SUBMIT`, `AFTER_CLOSE`, `MANUAL_RELEASE`, `NEVER` |
-| `AuditAction` | `LOGIN`, `LOGIN_FAILED`, `USER_CREATED`, `USER_DEACTIVATED`, `COURSE_ARCHIVED`, `ROLE_CHANGED` |
+| `AuditAction` | `LOGIN`, `LOGIN_FAILED`, `USER_CREATED`, `USER_DEACTIVATED`, `COURSE_ARCHIVED`, `ROLE_CHANGED`, `GRADE_UPDATED`, `GRADE_PUBLISHED`, `GPA_POLICY_UPDATED` |
+| `RepeatPolicy` | `REPLACE_LATEST`, `REPLACE_HIGHEST`, `COUNT_BOTH` |
 
 ---
 
@@ -451,6 +485,7 @@ classDiagram
 | **Auth & Security** | `User`, `AuditLog` | `auth.routes.js`, `auth.middleware.js`, `rateLimiter.js`, `auditLog.controller.js`, `auditLogService.js` |
 | **Administration** | `User`, `Semester`, `Room`, `Course` | `user.controller.js`, `course.controller.js`, `course.service.js`, `admin.routes.js` |
 | **Enrollment & Grades** | `Enrollment`, `Notification` | `enrollment.controller.js`, `enrollment.service.js` |
+| **GPA & Gradebook** | `GpaPolicy`, `Enrollment`, `Course`, `Semester`, `AuditLog` | `gpa.controller.js`, `gpa.service.js`, `gpa.routes.js` |
 | **Materials & Comms** | `CourseMaterial`, `Announcement`, `Notification` | `backend/server.js` |
 | **Assignments** | `Assignment`, `Submission` | `assignment.controller.js`, `assignment.service.js` |
 | **Quiz System** | `Quiz`, `QuestionCategory`, `Question`, `QuestionOption`, `QuizQuestion`, `QuizAttempt`, `AttemptQuestion`, `StudentAnswer` | `quiz.controller.js`, `quiz.service.js` |

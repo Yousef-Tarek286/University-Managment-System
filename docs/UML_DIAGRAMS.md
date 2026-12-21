@@ -57,6 +57,9 @@ flowchart LR
     UC15["Assign / Switch Course Doctors"]
     UC16["Post System-Wide Announcements"]
     UC17["View Admin Audit Logs"]
+    UC18["View GPA Dashboard & Academic History"]
+    UC19["Manage Course Gradebook & Publish Grades"]
+    UC20["Configure GPA Policy & Override Grades"]
   end
 
   Student --> UC1
@@ -67,6 +70,7 @@ flowchart LR
   Student --> UC6
   Student --> UC7
   Student --> UC8
+  Student --> UC18
 
   Doctor --> UC1
   Doctor --> UC2
@@ -76,6 +80,7 @@ flowchart LR
   Doctor --> UC10
   Doctor --> UC11
   Doctor --> UC12
+  Doctor --> UC19
 
   Admin --> UC1
   Admin --> UC2
@@ -88,6 +93,8 @@ flowchart LR
   Admin --> UC15
   Admin --> UC16
   Admin --> UC17
+  Admin --> UC19
+  Admin --> UC20
 ```
 
 ---
@@ -199,6 +206,29 @@ sequenceDiagram
   API-->>Student: 201 Submitted
 ```
 
+### 3.5 Final Grade Publishing & Weighted GPA Calculation
+
+```mermaid
+sequenceDiagram
+  actor Doctor
+  actor Student
+  participant API as GPA Service
+  participant DB as PostgreSQL (Prisma)
+
+  Doctor->>API: PUT /api/gpa/courses/:courseId/students/:studentId/grade (publish=true)
+  API->>DB: Load active GpaPolicy & verify doctor owns course
+  API->>API: Resolve letterGrade & gradePoints from scale
+  API->>DB: Update Enrollment (isGradePublished=true)
+  API->>DB: Insert AuditLog (GRADE_PUBLISHED)
+  API->>DB: Insert Notification for Student
+  API-->>Doctor: 200 Grade published
+
+  Student->>API: GET /api/gpa/me
+  API->>DB: Load student Enrollments + Semesters + GpaPolicy
+  API->>API: Compute weighted Semester GPA & CGPA (published only, repeat policy applied)
+  API-->>Student: 200 Full GPA report & academic standing
+```
+
 ---
 
 ## 4. Entity-Relationship Diagram (Core Schema)
@@ -207,6 +237,7 @@ sequenceDiagram
 erDiagram
   USER ||--o{ COURSE : "teaches"
   USER ||--o{ ENROLLMENT : "enrolls"
+  USER ||--o{ ENROLLMENT : "publishes_grade"
   USER ||--o{ COURSE_MATERIAL : "uploads"
   USER ||--o{ ANNOUNCEMENT : "posts"
   USER ||--o{ NOTIFICATION : "receives"
@@ -214,6 +245,7 @@ erDiagram
   USER ||--o{ QUIZ_ATTEMPT : "takes"
   USER ||--o{ SUBMISSION : "submits"
   USER ||--o{ AUDIT_LOG : "triggers"
+  GPA_POLICY ||--o{ ENROLLMENT : "governs_calculation"
 
   SEMESTER ||--o{ COURSE : "contains"
   COURSE ||--o{ ENROLLMENT : "has"
