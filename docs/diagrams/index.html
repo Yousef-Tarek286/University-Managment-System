@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniPortal — UML &amp; System Design Diagrams</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --sidebar: #101b30;
+      --sidebar-border: #1d2c48;
+      --sidebar-text: #c2cede;
+      --sidebar-active: rgba(91, 147, 230, 0.18);
+      --brand: #163a70;
+      --accent: #a86f24;
+      --ink: #111827;
+      --muted: #5a6578;
+      --border: #e2e8f0;
+    }
+    body.dark {
+      --bg: #0b101b;
+      --surface: #121a29;
+      --brand: #6296e4;
+      --accent: #e0aa54;
+      --ink: #f1f4f9;
+      --muted: #93a1b5;
+      --border: #24324a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      display: flex;
+      min-height: 100vh;
+    }
+    aside {
+      width: 280px;
+      background: var(--sidebar);
+      color: var(--sidebar-text);
+      border-right: 1px solid var(--sidebar-border);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .brand {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #fff;
+      padding: 6px 10px 14px;
+      border-bottom: 1px solid var(--sidebar-border);
+      margin-bottom: 8px;
+    }
+    .brand span { display: block; font-size: 0.74rem; font-weight: 500; color: #8698b0; margin-top: 2px; }
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--sidebar-text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 500;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.06); color: #fff; }
+    .nav-btn.active {
+      background: var(--sidebar-active);
+      border-color: rgba(118, 167, 238, 0.35);
+      color: #fff;
+      font-weight: 600;
+    }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: 24px 28px;
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    h1 { font-size: 1.45rem; color: var(--ink); }
+    .subtitle { font-size: 0.9rem; color: var(--muted); margin-top: 4px; max-width: 780px; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--brand); color: var(--brand); }
+    .canvas-card {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      overflow: auto;
+      min-height: 520px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    #diagram-stage {
+      transform-origin: top center;
+      transition: transform 0.15s ease;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+    #diagram-stage svg {
+      max-width: none !important;
+      height: auto !important;
+    }
+    .note {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--brand);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .note strong { color: var(--ink); }
+    @media (max-width: 860px) {
+      body { flex-direction: column; }
+      aside { width: 100%; flex-direction: row; overflow-x: auto; padding: 10px; }
+      .brand { display: none; }
+      .nav-btn { white-space: nowrap; width: auto; }
+    }
+  </style>
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="brand">
+      UniPortal Diagrams
+      <span>Interactive UML Viewer</span>
+    </div>
+  </aside>
+
+  <main>
+    <header>
+      <div>
+        <h1 id="title">System Architecture</h1>
+        <p class="subtitle" id="desc"></p>
+      </div>
+      <div class="controls">
+        <button class="btn" onclick="changeZoom(-0.15)">Zoom −</button>
+        <button class="btn" onclick="resetZoom()" id="zoom-label">100%</button>
+        <button class="btn" onclick="changeZoom(0.15)">Zoom +</button>
+        <button class="btn" onclick="downloadSvg()">Download SVG</button>
+        <button class="btn" onclick="toggleTheme()" id="theme-btn">Dark Mode</button>
+      </div>
+    </header>
+
+    <div class="note" id="why-note"></div>
+
+    <div class="canvas-card">
+      <div id="diagram-stage">Loading diagram…</div>
+    </div>
+  </main>
+
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+    const DIAGRAMS = [
+      {
+        id: "arch",
+        label: "1. System Architecture",
+        title: "System Architecture Diagram",
+        desc: "How the live UniPortal application runs in production on Microsoft Azure via GitHub Actions CI/CD.",
+        why: "Shows examiners that our app is genuinely deployed in the cloud (not just localhost) with separated compute, database, blob storage, and automated CI/CD.",
+        code: `flowchart LR
+  subgraph Client["Client Browser"]
+    UI["React 19 + TypeScript + Vite SPA"]
+  end
+  subgraph CI["GitHub Actions CI/CD"]
+    GHA["Build, Typecheck, Test & Deploy"]
+  end
+  subgraph Azure["Microsoft Azure Cloud"]
+    APP["Azure App Service\\n(Node.js 22 / Express 5 API + Static SPA)"]
+    DB[("Azure Database for PostgreSQL\\nFlexible Server (Prisma 7)")]
+    BLOB[("Azure Blob Storage\\n(Course Materials)")]
+  end
+  UI -- "HTTPS / REST JSON (JWT Bearer)" --> APP
+  APP -- "Parameterized SQL (@prisma/adapter-pg)" --> DB
+  APP -- "Upload / Download Stream" --> BLOB
+  GHA -- "Deploy bundle (ci-cd.yml)" --> APP`
+      },
+      {
+        id: "usecase",
+        label: "2. Use Case Diagram",
+        title: "Use Case Diagram",
+        desc: "All 20 core capabilities mapped across Student, Doctor (Instructor), and Administrator roles.",
+        why: "Defines strict role boundaries before writing backend routes — every RBAC check in Express maps directly to this diagram.",
+        code: `flowchart LR
+  Student(["Student"])
+  Doctor(["Doctor (Instructor)"])
+  Admin(["Administrator"])
+  subgraph UniPortal["UniPortal System Boundary"]
+    UC1["Login / Logout / Profile / Change Password"]
+    UC2["View Notifications & Academic Calendar"]
+    UC3["Browse Course Catalog (Sections)"]
+    UC4["Enroll / Drop / Join & Leave Waitlist"]
+    UC5["View Grades Overview"]
+    UC6["Download Course Materials"]
+    UC7["Take Quizzes (Autosave & Auto-Grade)"]
+    UC8["Submit Assignments"]
+    UC9["Upload / Delete Course Materials"]
+    UC10["Post Course Announcements"]
+    UC11["Manage Question Bank & Quizzes"]
+    UC12["Grade Essays, Assignments & Export Reports"]
+    UC13["Manage Users & Auto-Generated IDs"]
+    UC14["Manage Semesters, Rooms & Section Courses"]
+    UC15["Assign / Switch Course Doctors"]
+    UC16["Post System-Wide Announcements"]
+    UC17["View Admin Audit Logs"]
+    UC18["View GPA Dashboard & Academic History"]
+    UC19["Manage Course Gradebook & Publish Grades"]
+    UC20["Configure GPA Policy & Override Grades"]
+  end
+  Student --> UC1
+  Student --> UC2
+  Student --> UC3
+  Student --> UC4
+  Student --> UC5
+  Student --> UC6
+  Student --> UC7
+  Student --> UC8
+  Student --> UC18
+  Doctor --> UC1
+  Doctor --> UC2
+  Doctor --> UC3
+  Doctor --> UC6
+  Doctor --> UC9
+  Doctor --> UC10
+  Doctor --> UC11
+  Doctor --> UC12
+  Doctor --> UC19
+  Admin --> UC1
+  Admin --> UC2
+  Admin --> UC3
+  Admin --> UC6
+  Admin --> UC9
+  Admin --> UC10
+  Admin --> UC13
+  Admin --> UC14
+  Admin --> UC15
+  Admin --> UC16
+  Admin --> UC17
+  Admin --> UC19
+  Admin --> UC20`
+      },
+      {
+        id: "seq-login",
+        label: "3. Seq: Login & Audit",
+        title: "Sequence: Rate-Limited Login & Audit Logging",
+        desc: "Brute-force protection (loginLimiter), bcrypt verification, JWT issuance, and AuditLog tracking.",
+        why: "Proves our authentication endpoint blocks abuse (429 after 10 attempts) and records every success and failure in PostgreSQL.",
+        code: `sequenceDiagram
+  actor User
+  participant FE as React Frontend
+  participant RL as Rate Limiter
+  participant API as Express Auth Route
+  participant DB as PostgreSQL (Prisma)
+  User->>FE: Submit email & password
+  FE->>RL: POST /api/auth/login
+  alt Limit exceeded (>10 requests)
+    RL-->>FE: 429 Too many login attempts
+  else Within limit
+    RL->>API: Forward request
+    API->>DB: Find user by email
+    alt Invalid credentials or inactive user
+      API->>DB: Insert AuditLog (LOGIN_FAILED)
+      API-->>FE: 401 / 403 Error
+    else Valid credentials
+      API->>API: Verify bcrypt hash & sign JWT
+      API->>DB: Insert AuditLog (LOGIN)
+      API-->>FE: 200 OK (JWT token + user profile)
+    end
+  end`
+      },
+      {
+        id: "seq-enroll",
+        label: "4. Seq: Waitlist & Drop",
+        title: "Sequence: Enrollment, Waitlist & Auto-Promotion",
+        desc: "Atomic course drop with PostgreSQL FOR UPDATE row locking, FIFO promotion, and student notification.",
+        why: "Prevents race conditions when two students compete for the last seat and automates waitlist promotion without admin intervention.",
+        code: `sequenceDiagram
+  actor S1 as Student A (Enrolled)
+  actor S2 as Student B (Waitlisted)
+  participant API as Express Enrollment Service
+  participant DB as PostgreSQL (Prisma)
+  S2->>API: POST /api/courses/:id/waitlist
+  API->>DB: Verify course full & section rules
+  DB-->>API: Insert Enrollment (status = WAITLISTED)
+  API-->>S2: 201 Waitlisted
+  S1->>API: DELETE /api/enrollments/:courseId
+  API->>DB: BEGIN Transaction (SELECT ... FOR UPDATE)
+  DB-->>API: Update Student A -> DROPPED
+  DB-->>API: Find earliest WAITLISTED student (Student B)
+  DB-->>API: Update Student B -> ENROLLED
+  DB-->>API: Insert Notification for Student B
+  API->>DB: COMMIT
+  API-->>S1: 200 Dropped (Student B promoted)`
+      },
+      {
+        id: "seq-quiz",
+        label: "5. Seq: Quiz & Grading",
+        title: "Sequence: Quiz Attempt, Autosave & Automated Grading",
+        desc: "Answer-key redaction during active attempts, autosave, server-side grading, and ReviewVisibility enforcement.",
+        why: "Guarantees students cannot cheat via DevTools (answer keys stripped on backend) and never lose answers during timed exams.",
+        code: `sequenceDiagram
+  actor Student
+  participant FE as QuizAttemptPage
+  participant API as Quiz Controller / Service
+  participant DB as PostgreSQL (Prisma)
+  Student->>FE: Start Quiz
+  FE->>API: POST /api/quizzes/:id/attempts
+  API->>DB: Check enrollment, window, maxAttempts
+  API->>DB: Create QuizAttempt + AttemptQuestions
+  API-->>FE: Attempt payload (answer keys redacted)
+  loop While taking quiz
+    Student->>FE: Select / type answer or flag question
+    FE->>API: PATCH /api/attempts/:attemptId/answers
+    API->>DB: Verify ownership & not expired, upsert StudentAnswer
+    API-->>FE: 200 Saved
+  end
+  Student->>FE: Confirm Submit
+  FE->>API: POST /api/attempts/:attemptId/submit
+  API->>DB: Grade objective questions server-side
+  alt Contains ESSAY question
+    API->>DB: Set status = PENDING_GRADING
+  else All objective
+    API->>DB: Set status = GRADED & compute percentage
+  end
+  API-->>FE: 200 Score / review payload (per ReviewVisibility)`
+      },
+      {
+        id: "seq-assign",
+        label: "6. Seq: Assignments",
+        title: "Sequence: Assignment Creation & Submission",
+        desc: "Doctor ownership validation and deadline-enforced student submissions.",
+        why: "Shows how backend rules enforce future deadlines, positive max scores, and student enrollment before accepting submissions.",
+        code: `sequenceDiagram
+  actor Doctor
+  actor Student
+  participant API as Assignment Service
+  participant DB as PostgreSQL (Prisma)
+  Doctor->>API: POST /api/courses/:id/assignments
+  API->>DB: Verify doctor owns course, valid dueDate & maxScore
+  DB-->>API: Insert Assignment
+  API-->>Doctor: 201 Created
+  Student->>API: POST /api/assignments/:id/submissions
+  API->>DB: Verify enrolled & before dueDate
+  DB-->>API: Insert Submission (text / fileUrl)
+  API-->>Student: 201 Submitted`
+      },
+      {
+        id: "seq-gpa",
+        label: "7. Seq: GPA Publishing",
+        title: "Sequence: Final Grade Publishing & Weighted GPA Calculation",
+        desc: "Doctor publishes a final grade -> AuditLog entry + student notification -> student fetches true weighted CGPA.",
+        why: "Demonstrates that GPA is calculated strictly server-side from published grades only, with full auditing and repeat-policy support.",
+        code: `sequenceDiagram
+  actor Doctor
+  actor Student
+  participant API as GPA Service
+  participant DB as PostgreSQL (Prisma)
+  Doctor->>API: PUT /api/gpa/courses/:courseId/students/:studentId/grade (publish=true)
+  API->>DB: Load active GpaPolicy & verify doctor owns course
+  API->>API: Resolve letterGrade & gradePoints from scale
+  API->>DB: Update Enrollment (isGradePublished=true)
+  API->>DB: Insert AuditLog (GRADE_PUBLISHED)
+  API->>DB: Insert Notification for Student
+  API-->>Doctor: 200 Grade published
+  Student->>API: GET /api/gpa/me
+  API->>DB: Load student Enrollments + Semesters + GpaPolicy
+  API->>API: Compute weighted Semester GPA & CGPA (published only, repeat policy applied)
+  API-->>Student: 200 Full GPA report & academic standing`
+      },
+      {
+        id: "erd",
+        label: "8. ERD (Database)",
+        title: "Entity-Relationship Diagram (Core Schema)",
+        desc: "Core PostgreSQL tables and foreign keys defined in backend/prisma/schema.prisma.",
+        why: "Provides a bird's-eye view of data integrity, relational foreign keys, and how all modules share canonical User/Course/Semester tables.",
+        code: `erDiagram
+  USER ||--o{ COURSE : "teaches"
+  USER ||--o{ ENROLLMENT : "enrolls"
+  USER ||--o{ ENROLLMENT : "publishes_grade"
+  USER ||--o{ COURSE_MATERIAL : "uploads"
+  USER ||--o{ ANNOUNCEMENT : "posts"
+  USER ||--o{ NOTIFICATION : "receives"
+  USER ||--o{ QUIZ : "creates"
+  USER ||--o{ QUIZ_ATTEMPT : "takes"
+  USER ||--o{ SUBMISSION : "submits"
+  USER ||--o{ AUDIT_LOG : "triggers"
+  GPA_POLICY ||--o{ ENROLLMENT : "governs_calculation"
+  SEMESTER ||--o{ COURSE : "contains"
+  COURSE ||--o{ ENROLLMENT : "has"
+  COURSE ||--o{ COURSE_MATERIAL : "has"
+  COURSE ||--o{ ANNOUNCEMENT : "has"
+  COURSE ||--o{ ASSIGNMENT : "has"
+  COURSE ||--o{ QUIZ : "has"
+  COURSE ||--o{ QUESTION_CATEGORY : "organizes"
+  COURSE ||--o{ QUESTION : "owns"
+  ASSIGNMENT ||--o{ SUBMISSION : "receives"
+  QUESTION_CATEGORY ||--o{ QUESTION : "groups"
+  QUESTION ||--o{ QUESTION_OPTION : "offers"
+  QUIZ ||--o{ QUIZ_QUESTION : "includes"
+  QUESTION ||--o{ QUIZ_QUESTION : "referenced_by"
+  QUIZ ||--o{ QUIZ_ATTEMPT : "has"
+  QUIZ_ATTEMPT ||--o{ ATTEMPT_QUESTION : "snapshots"
+  QUIZ_ATTEMPT ||--o{ STUDENT_ANSWER : "records"
+  QUESTION ||--o{ STUDENT_ANSWER : "answered_in"`
+      }
+    ];
+
+    let activeId = DIAGRAMS[0].id;
+    let zoom = 1;
+    let dark = false;
+
+    const sidebar = document.getElementById("sidebar");
+    const stage = document.getElementById("diagram-stage");
+
+    mermaid.initialize({ startOnLoad: false, theme: "default", securityLevel: "loose" });
+
+    DIAGRAMS.forEach((d) => {
+      const btn = document.createElement("button");
+      btn.className = "nav-btn";
+      btn.dataset.id = d.id;
+      btn.textContent = d.label;
+      btn.onclick = () => selectDiagram(d.id);
+      sidebar.appendChild(btn);
+    });
+
+    const classLink = document.createElement("a");
+    classLink.className = "nav-btn";
+    classLink.href = "../class_diagram.html";
+    classLink.textContent = "9. Class Diagram ↗";
+    classLink.style.marginTop = "8px";
+    classLink.style.textDecoration = "none";
+    sidebar.appendChild(classLink);
+
+    async function renderCurrent() {
+      const d = DIAGRAMS.find((x) => x.id === activeId);
+      document.getElementById("title").textContent = d.title;
+      document.getElementById("desc").textContent = d.desc;
+      document.getElementById("why-note").innerHTML = `<strong>Why we made it:</strong> ${d.why}`;
+      document.querySelectorAll(".nav-btn[data-id]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.id === activeId);
+      });
+      stage.textContent = "Rendering…";
+      mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "default", securityLevel: "loose" });
+      const { svg } = await mermaid.render(`mmd-${d.id}-${Date.now()}`, d.code);
+      stage.innerHTML = svg;
+      applyZoom();
+    }
+
+    function selectDiagram(id) {
+      activeId = id;
+      zoom = 1;
+      renderCurrent();
+    }
+
+    function applyZoom() {
+      stage.style.transform = `scale(${zoom})`;
+      document.getElementById("zoom-label").textContent = `${Math.round(zoom * 100)}%`;
+    }
+
+    window.changeZoom = (delta) => {
+      zoom = Math.max(0.4, Math.min(2.5, +(zoom + delta).toFixed(2)));
+      applyZoom();
+    };
+    window.resetZoom = () => { zoom = 1; applyZoom(); };
+    window.toggleTheme = () => {
+      dark = !dark;
+      document.body.classList.toggle("dark", dark);
+      document.getElementById("theme-btn").textContent = dark ? "Light Mode" : "Dark Mode";
+      renderCurrent();
+    };
+    window.downloadSvg = () => {
+      const svgEl = stage.querySelector("svg");
+      if (!svgEl) return;
+      const blob = new Blob([svgEl.outerHTML], { type: "image/svg+xml;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${activeId}.svg`;
+      a.click();
+    };
+
+    renderCurrent();
+  </script>
+</body>
+</html>

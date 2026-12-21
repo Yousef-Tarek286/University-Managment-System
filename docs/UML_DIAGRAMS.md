@@ -1,6 +1,7 @@
 # System Design & UML Diagrams — UniPortal
 
 Architectural and UML documentation for the **University Learning Management & Academic Portal**.  
+**Browse individually:** [`docs/diagrams/`](diagrams/README.md) (one clean file per diagram for easy viewing & presentation).  
 See also: [`CLASS_DIAGRAM.md`](CLASS_DIAGRAM.md) and [`class_diagram.html`](class_diagram.html) for the detailed UML Class Diagram.
 
 ---
