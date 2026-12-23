@@ -123,24 +123,8 @@ Defined in [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma):
 
 ---
 
-## 6. REST API Summary
 
-- **Auth:** `POST /api/auth/login`, `GET /api/auth/me`, `PUT /api/auth/change-password`
-- **Users:** `GET /api/users`, `POST /api/users`, `PATCH /api/users/:id/status`, avatar upload/delete endpoints
-- **Admin Audit Logs:** `GET /api/admin/audit-logs`
-- **Semesters & Courses:** `GET/POST /api/semesters`, `GET/POST /api/courses`, `PATCH /api/courses/:id/doctor`, `PATCH /api/courses/:id/archive`, rooms endpoint
-- **Enrollments, Waitlist & Grades:** `POST /api/enrollments`, `DELETE /api/enrollments/:courseId`, `GET /api/enrollments/my-courses`, `GET /api/enrollments/grades`, `POST/DELETE /api/courses/:id/waitlist`
-- **GPA & Gradebook:** `GET /api/gpa/me`, `GET /api/gpa/policy`, `GET /api/gpa/courses/:courseId/gradebook`, `PUT /api/gpa/courses/:courseId/students/:studentId/grade`, `POST /api/gpa/courses/:courseId/publish-all`, `GET /api/gpa/admin/students`, `GET /api/gpa/admin/students/:studentId`, `PUT /api/gpa/admin/policy`, `POST /api/gpa/admin/recalculate`
-- **Materials:** `POST /api/courses/:id/materials`, `GET /api/courses/:id/materials`, `GET /api/materials/:id/download`, `DELETE /api/materials/:id`
-- **Announcements:** `POST /api/announcements`, `GET /api/courses/:id/announcements`, `GET /api/announcements/feed`
-- **Notifications:** `GET /api/notifications`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all`
-- **Calendar:** `GET /api/calendar/events`
-- **Assignments:** `POST/GET /api/courses/:id/assignments`, `POST /api/assignments/:id/submissions`, grading endpoints
-- **Quizzes & Question Bank:** Quiz CRUD/publish/preview/close, Question Bank & Categories CRUD, `POST /api/quizzes/:id/attempts`, autosave, submit, manual essay grading, regrading, reports, and CSV export
-
----
-
-## 7. Verification & Measurement
+## 6. Verification & Measurement
 
 - **Automated Backend Tests (`node --test` + `esmock`):** Unit and route tests covering Auth, Users, Courses, Enrollments, Notifications/Calendar, Assignments, Quizzes (validation, grading, security), Waitlist & Grade Aggregation, Admin Audit Logs, Rate Limiting, Course Doctor Assignment, and GPA Engine/Policies.
 - **Static & Build Verification (GitHub Actions):** `npx prisma generate --config prisma7.config.ts`, `node --check server.js`, `npm test`, `npx tsc -b`, and `npm run build` on every PR and push to `main`.
@@ -148,7 +132,7 @@ Defined in [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma):
 
 ---
 
-## 8. Deferred / Future Enhancements (vs. Initial Long-Term Spec)
+## 7. Deferred / Future Enhancements (vs. Initial Long-Term Spec)
 
 Compared against the initial long-term vision in [`PROJECT_SPECIFICATION.md`](PROJECT_SPECIFICATION.md), the following items were intentionally scoped out of Phases 1–2:
 - **Teaching Assistant (TA) role** (`AUTH-06`, `ADM-04`, `ADM-09`): Simplified to 3 core roles (`STUDENT`, `DOCTOR`, `ADMIN`).
