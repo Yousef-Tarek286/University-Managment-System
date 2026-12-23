@@ -6,33 +6,7 @@ See also: [`CLASS_DIAGRAM.md`](CLASS_DIAGRAM.md) and [`class_diagram.html`](clas
 
 ---
 
-## 1. System Architecture Diagram
-
-```mermaid
-flowchart LR
-  subgraph Client["Client Browser"]
-    UI["React 19 + TypeScript + Vite SPA"]
-  end
-
-  subgraph CI["GitHub Actions CI/CD"]
-    GHA["Build, Typecheck, Test & Deploy"]
-  end
-
-  subgraph Azure["Microsoft Azure Cloud"]
-    APP["Azure App Service\n(Node.js 22 / Express 5 API + Static SPA)"]
-    DB[("Azure Database for PostgreSQL\nFlexible Server (Prisma 7)")]
-    BLOB[("Azure Blob Storage\n(Course Materials)")]
-  end
-
-  UI -- "HTTPS / REST JSON (JWT Bearer)" --> APP
-  APP -- "Parameterized SQL (@prisma/adapter-pg)" --> DB
-  APP -- "Upload / Download Stream" --> BLOB
-  GHA -- "Deploy bundle (ci-cd.yml)" --> APP
-```
-
----
-
-## 2. Use Case Diagram
+## 1. Use Case Diagram
 
 ```mermaid
 flowchart LR
@@ -100,9 +74,9 @@ flowchart LR
 
 ---
 
-## 3. Sequence Diagrams
+## 2. Sequence Diagrams
 
-### 3.1 Rate-Limited Login & Audit Logging
+### 2.1 Rate-Limited Login & Audit Logging
 
 ```mermaid
 sequenceDiagram
@@ -130,7 +104,7 @@ sequenceDiagram
   end
 ```
 
-### 3.2 Course Enrollment, Waitlist & Auto-Promotion
+### 2.2 Course Enrollment, Waitlist & Auto-Promotion
 
 ```mermaid
 sequenceDiagram
@@ -154,7 +128,7 @@ sequenceDiagram
   API-->>S1: 200 Dropped (Student B promoted)
 ```
 
-### 3.3 Quiz Attempt, Autosave & Automated Grading
+### 2.3 Quiz Attempt, Autosave & Automated Grading
 
 ```mermaid
 sequenceDiagram
@@ -187,7 +161,7 @@ sequenceDiagram
   API-->>FE: 200 Score / review payload (per ReviewVisibility)
 ```
 
-### 3.4 Assignment Creation & Student Submission
+### 2.4 Assignment Creation & Student Submission
 
 ```mermaid
 sequenceDiagram
@@ -207,7 +181,7 @@ sequenceDiagram
   API-->>Student: 201 Submitted
 ```
 
-### 3.5 Final Grade Publishing & Weighted GPA Calculation
+### 2.5 Final Grade Publishing & Weighted GPA Calculation
 
 ```mermaid
 sequenceDiagram
@@ -228,43 +202,4 @@ sequenceDiagram
   API->>DB: Load student Enrollments + Semesters + GpaPolicy
   API->>API: Compute weighted Semester GPA & CGPA (published only, repeat policy applied)
   API-->>Student: 200 Full GPA report & academic standing
-```
-
----
-
-## 4. Entity-Relationship Diagram (Core Schema)
-
-```mermaid
-erDiagram
-  USER ||--o{ COURSE : "teaches"
-  USER ||--o{ ENROLLMENT : "enrolls"
-  USER ||--o{ ENROLLMENT : "publishes_grade"
-  USER ||--o{ COURSE_MATERIAL : "uploads"
-  USER ||--o{ ANNOUNCEMENT : "posts"
-  USER ||--o{ NOTIFICATION : "receives"
-  USER ||--o{ QUIZ : "creates"
-  USER ||--o{ QUIZ_ATTEMPT : "takes"
-  USER ||--o{ SUBMISSION : "submits"
-  USER ||--o{ AUDIT_LOG : "triggers"
-  GPA_POLICY ||--o{ ENROLLMENT : "governs_calculation"
-
-  SEMESTER ||--o{ COURSE : "contains"
-  COURSE ||--o{ ENROLLMENT : "has"
-  COURSE ||--o{ COURSE_MATERIAL : "has"
-  COURSE ||--o{ ANNOUNCEMENT : "has"
-  COURSE ||--o{ ASSIGNMENT : "has"
-  COURSE ||--o{ QUIZ : "has"
-  COURSE ||--o{ QUESTION_CATEGORY : "organizes"
-  COURSE ||--o{ QUESTION : "owns"
-
-  ASSIGNMENT ||--o{ SUBMISSION : "receives"
-
-  QUESTION_CATEGORY ||--o{ QUESTION : "groups"
-  QUESTION ||--o{ QUESTION_OPTION : "offers"
-  QUIZ ||--o{ QUIZ_QUESTION : "includes"
-  QUESTION ||--o{ QUIZ_QUESTION : "referenced_by"
-  QUIZ ||--o{ QUIZ_ATTEMPT : "has"
-  QUIZ_ATTEMPT ||--o{ ATTEMPT_QUESTION : "snapshots"
-  QUIZ_ATTEMPT ||--o{ STUDENT_ANSWER : "records"
-  QUESTION ||--o{ STUDENT_ANSWER : "answered_in"
 ```
