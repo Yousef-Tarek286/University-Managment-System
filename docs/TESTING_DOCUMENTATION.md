@@ -11,6 +11,17 @@ npm test
 
 Current status: 91 tests passing across 16 files (27 suites).
 
+## Testing types used
+
+- Unit testing: checking individual functions and services in isolation with a mocked database (for example, GPA math in `gpa.test.js`).
+- Component and interface testing: checking controllers, middleware, and HTTP status codes (`400`, `401`, `403`, `404`, `409`, `429`).
+- Integration testing: running middleware and routes together on a temporary Express test server (for example, `adminAuditAccess.test.js`, `auth.test.js`, and `rateLimiter.test.js`).
+- Validation testing: confirming normal valid inputs work as expected.
+- Defect testing: sending invalid inputs (bad IDs, past deadlines, duplicate emails, archived courses) to verify errors are handled cleanly.
+- Boundary and equivalence partitioning: testing edge values and grade/input groups (all 12 GPA grade bands, `-5` and `101`, capacity `0`, empty semesters, and the 10th vs. 11th login attempt).
+- Security testing: checking role access (`401`/`403`), cross-student isolation, answer-key redaction, stripping `passwordHash`, rate limiting, and audit logs.
+- Automated regression testing: running all 91 tests automatically in GitHub Actions on every PR and push to `main`.
+
 ## Test files
 
 ### Auth, security and audit logs
