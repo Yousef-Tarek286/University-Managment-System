@@ -128,40 +128,7 @@ sequenceDiagram
   API-->>S1: 200 Dropped (Student B promoted)
 ```
 
-### 2.3 Quiz Attempt, Autosave & Automated Grading
-
-```mermaid
-sequenceDiagram
-  actor Student
-  participant FE as QuizAttemptPage
-  participant API as Quiz Controller / Service
-  participant DB as PostgreSQL (Prisma)
-
-  Student->>FE: Start Quiz
-  FE->>API: POST /api/quizzes/:id/attempts
-  API->>DB: Check enrollment, window, maxAttempts
-  API->>DB: Create QuizAttempt + AttemptQuestions
-  API-->>FE: Attempt payload (answer keys redacted)
-
-  loop While taking quiz
-    Student->>FE: Select / type answer or flag question
-    FE->>API: PATCH /api/attempts/:attemptId/answers
-    API->>DB: Verify ownership & not expired, upsert StudentAnswer
-    API-->>FE: 200 Saved
-  end
-
-  Student->>FE: Confirm Submit
-  FE->>API: POST /api/attempts/:attemptId/submit
-  API->>DB: Grade objective questions server-side
-  alt Contains ESSAY question
-    API->>DB: Set status = PENDING_GRADING
-  else All objective
-    API->>DB: Set status = GRADED & compute percentage
-  end
-  API-->>FE: 200 Score / review payload (per ReviewVisibility)
-```
-
-### 2.4 Assignment Creation & Student Submission
+### 2.3 Assignment Creation & Student Submission
 
 ```mermaid
 sequenceDiagram
@@ -179,27 +146,4 @@ sequenceDiagram
   API->>DB: Verify enrolled & before dueDate
   DB-->>API: Insert Submission (text / fileUrl)
   API-->>Student: 201 Submitted
-```
-
-### 2.5 Final Grade Publishing & Weighted GPA Calculation
-
-```mermaid
-sequenceDiagram
-  actor Doctor
-  actor Student
-  participant API as GPA Service
-  participant DB as PostgreSQL (Prisma)
-
-  Doctor->>API: PUT /api/gpa/courses/:courseId/students/:studentId/grade (publish=true)
-  API->>DB: Load active GpaPolicy & verify doctor owns course
-  API->>API: Resolve letterGrade & gradePoints from scale
-  API->>DB: Update Enrollment (isGradePublished=true)
-  API->>DB: Insert AuditLog (GRADE_PUBLISHED)
-  API->>DB: Insert Notification for Student
-  API-->>Doctor: 200 Grade published
-
-  Student->>API: GET /api/gpa/me
-  API->>DB: Load student Enrollments + Semesters + GpaPolicy
-  API->>API: Compute weighted Semester GPA & CGPA (published only, repeat policy applied)
-  API-->>Student: 200 Full GPA report & academic standing
 ```

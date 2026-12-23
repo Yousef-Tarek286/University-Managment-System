@@ -297,40 +297,8 @@
   API-->>S1: 200 Dropped (Student B promoted)`
       },
       {
-        id: "seq-quiz",
-        label: "4. Seq: Quiz & Grading",
-        title: "Sequence: Quiz Attempt, Autosave & Automated Grading",
-        desc: "Answer-key redaction during active attempts, autosave, server-side grading, and ReviewVisibility enforcement.",
-        why: "Guarantees students cannot cheat via DevTools (answer keys stripped on backend) and never lose answers during timed exams.",
-        code: `sequenceDiagram
-  actor Student
-  participant FE as QuizAttemptPage
-  participant API as Quiz Controller / Service
-  participant DB as PostgreSQL (Prisma)
-  Student->>FE: Start Quiz
-  FE->>API: POST /api/quizzes/:id/attempts
-  API->>DB: Check enrollment, window, maxAttempts
-  API->>DB: Create QuizAttempt + AttemptQuestions
-  API-->>FE: Attempt payload (answer keys redacted)
-  loop While taking quiz
-    Student->>FE: Select / type answer or flag question
-    FE->>API: PATCH /api/attempts/:attemptId/answers
-    API->>DB: Verify ownership & not expired, upsert StudentAnswer
-    API-->>FE: 200 Saved
-  end
-  Student->>FE: Confirm Submit
-  FE->>API: POST /api/attempts/:attemptId/submit
-  API->>DB: Grade objective questions server-side
-  alt Contains ESSAY question
-    API->>DB: Set status = PENDING_GRADING
-  else All objective
-    API->>DB: Set status = GRADED & compute percentage
-  end
-  API-->>FE: 200 Score / review payload (per ReviewVisibility)`
-      },
-      {
         id: "seq-assign",
-        label: "5. Seq: Assignments",
+        label: "4. Seq: Assignments",
         title: "Sequence: Assignment Creation & Submission",
         desc: "Doctor ownership validation and deadline-enforced student submissions.",
         why: "Shows how backend rules enforce future deadlines, positive max scores, and student enrollment before accepting submissions.",
@@ -347,29 +315,6 @@
   API->>DB: Verify enrolled & before dueDate
   DB-->>API: Insert Submission (text / fileUrl)
   API-->>Student: 201 Submitted`
-      },
-      {
-        id: "seq-gpa",
-        label: "6. Seq: GPA Publishing",
-        title: "Sequence: Final Grade Publishing & Weighted GPA Calculation",
-        desc: "Doctor publishes a final grade -> AuditLog entry + student notification -> student fetches true weighted CGPA.",
-        why: "Demonstrates that GPA is calculated strictly server-side from published grades only, with full auditing and repeat-policy support.",
-        code: `sequenceDiagram
-  actor Doctor
-  actor Student
-  participant API as GPA Service
-  participant DB as PostgreSQL (Prisma)
-  Doctor->>API: PUT /api/gpa/courses/:courseId/students/:studentId/grade (publish=true)
-  API->>DB: Load active GpaPolicy & verify doctor owns course
-  API->>API: Resolve letterGrade & gradePoints from scale
-  API->>DB: Update Enrollment (isGradePublished=true)
-  API->>DB: Insert AuditLog (GRADE_PUBLISHED)
-  API->>DB: Insert Notification for Student
-  API-->>Doctor: 200 Grade published
-  Student->>API: GET /api/gpa/me
-  API->>DB: Load student Enrollments + Semesters + GpaPolicy
-  API->>API: Compute weighted Semester GPA & CGPA (published only, repeat policy applied)
-  API-->>Student: 200 Full GPA report & academic standing`
       }
     ];
 
@@ -394,7 +339,7 @@
     const classLink = document.createElement("a");
     classLink.className = "nav-btn";
     classLink.href = "../class_diagram.html";
-    classLink.textContent = "7. Class Diagram ↗";
+    classLink.textContent = "5. Class Diagram ↗";
     classLink.style.marginTop = "8px";
     classLink.style.textDecoration = "none";
     sidebar.appendChild(classLink);
