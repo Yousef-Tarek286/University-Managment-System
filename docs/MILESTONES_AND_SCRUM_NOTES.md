@@ -84,7 +84,3 @@ Merged: PR #46, #47, #49, #50, and #51.
 - Yousef Tarek: Reviewed and merged PR #52 and #53, removed `tests2.yml`, added the Audit Logs sidebar link, added backend tests on `testing` (auth, users, courses, enrollment, notifications and calendar), updated `README.md`, `SRS.md`, `UML_DIAGRAMS.md`, `CLASS_DIAGRAM.md`, and scrum notes on `documentation`, and built the GPA and gradebook system on `GPA` (with `gpa.test.js`).
 - Mohamed Osama: Security hardening, `AuditLog` model, `AuditLogsPage`, rate limiting (`loginLimiter`, `passwordChangeLimiter`), and 3 test files (PR #52).
 - Mohamed Ahmed: Fixed `/api/notifications` auth, scoping, and middleware order, auto-created notifications on announcements, fixed `/api/calendar/events` field names, and added `NotificationsPage` (PR #53).
-
-### Handover items
-- Warm up `https://ums-backend-api-b2anbecedse7ffhy.uaenorth-01.azurewebsites.net/` a couple of minutes before presenting and run a quick check on Admin, Doctor, and Student accounts.
-- Stop the Azure App Service and PostgreSQL server after grading to save Azure for Students credits.
