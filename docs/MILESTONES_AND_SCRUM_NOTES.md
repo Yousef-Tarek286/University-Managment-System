@@ -1,86 +1,79 @@
 # Milestones and scrum meeting notes
 
-Project: University Learning Management & Academic Portal (`Yousef-Tarek286/University-Managment-System`)
 Team: Yousef Tarek, Mohamed Osama, Mohamed Ahmed
-Workflow: Agile / Scrum across 4 sprints (Phase 1 and Phase 2)
+Project: UniPortal (University Management System)
 
 ## Project milestones
 
-| Milestone | Dates | Status | Deliverables and PRs |
+| Milestone | Dates | Status | What was delivered |
 | :--- | :--- | :--- | :--- |
-| M1: Phase 1 MVP | 2026-11-27 to 2026-11-30 | Done | JWT auth and `AuthContext` (PR #1), shared layout and theme (PR #2), profile and admin user pages (PR #6, #22), course catalog and enrollment, doctor rosters, dashboards (PR #25), UI integration (PR #27) |
-| M2: Azure migration and CI/CD | 2026-12-07 to 2026-12-10 | Done | Azure PostgreSQL, Blob Storage and App Service setup (PR #38, #39), `ci-cd.yml`, initial quizzes (PR #40), auto-generated user IDs (PR #43), calendar, notifications and SRS (PR #42) |
-| M3: Phase 2 features | 2026-12-11 to 2026-12-15 | Done | Assignments and submissions with tests (PR #46), Moodle-inspired quiz system and question bank (PR #47), waitlist and grades overview (PR #49), dark mode and UI fixes (PR #50), doctor reassignment and user directory cleanup (PR #51) |
-| M4: Security, testing, GPA and handover | 2026-12-16 to 2026-12-21 | Done | Audit logs and rate limiting (PR #52), notification auth fix and `/notifications` page (PR #53), removed broken `tests2.yml`, audit logs sidebar link, expanded backend tests (`testing`), updated docs (`documentation`), GPA and gradebook system (`GPA`) |
+| Phase 1 MVP | Nov 27 to Nov 30 | Done | Login, accounts, courses, registration, file sharing, announcements, and dashboards |
+| Online setup and automation | Dec 7 to Dec 10 | Done | Hosting on Azure, automatic updates from GitHub, calendar, notifications, starter quizzes, and automatic user IDs |
+| Phase 2 features | Dec 11 to Dec 15 | Done | Assignments, full quiz system, waitlists, grade summaries, dark mode fixes, and easier doctor assignments |
+| Final polish and handover | Dec 16 to Dec 21 | Done | Security and activity logs, notification fixes, GPA calculator, automated tests, and final documentation |
 
-## Sprint 1: Phase 1 MVP (2026-11-27 to 2026-11-30)
-
-### Finished since last meeting
-- Picked the stack (React + TypeScript + Vite, Node.js + Express + Prisma, PostgreSQL) and wrote the initial `schema.prisma` so everyone could build in parallel.
-- Set up the GitHub repo, feature branch workflow, and Phase 1 task split in `docs/TASK_DISTRIBUTION.md`.
-
-### Problems faced and fixes
-- Multiple layout and routing PRs stayed open at once and caused merge conflicts in `App.tsx` and `CourseDetailsPage.tsx`. We resolved them together and switched to smaller PRs after pulling `main`.
-- Dashboard components needed the final return shape from `useAuth`, so Mohamed Osama finalized `AuthContext` in PR #1 the same day.
-- One enrollment file was written in CommonJS while the backend uses ESM. We converted it to ESM during the merge into `main`.
-
-### Task distribution
-- Yousef Tarek: Semesters, courses, student registration (`STU-03`), capacity checks, doctor rosters, `MyCoursesPage`, and `AdminCoursesPage`.
-- Mohamed Osama: JWT login (`AuthContext`), `authenticateToken` and `authorizeRole` middleware, `<ProtectedRoute>`, profile management (PR #6), and admin user management (PR #22).
-- Mohamed Ahmed: `MainLayout` and light/dark theme toggle (PR #2), `CourseDetailsPage`, course materials upload/download, announcements feed, and student/doctor dashboards (PR #25).
-
-Merged: PR #1, #2, #6, #22, #25, and #27.
-
-## Sprint 2: Azure migration, CI/CD and scheduling (2026-12-07 to 2026-12-10)
+## Sprint 1 (Nov 27 to Nov 30)
 
 ### Finished since last meeting
-- Phase 1 MVP (PR #1, #2, #6, #22, #25, #27) was merged. All three roles could log in, browse courses, register, upload materials, and post announcements locally.
+- Chose the tools for the project and planned the database structure.
+- Set up GitHub and split the Phase 1 tasks between the three team members.
 
 ### Problems faced and fixes
-- Azure PostgreSQL firewall blocked local IPs and caused `500 Internal Server Error` on login. We added developer IPs to the firewall rules in Azure Portal.
-- Azure for Students policy blocked creating an Azure Static Web App. We configured Express in `backend/server.js` to serve the built Vite app from `backend/public` on Azure App Service inside `ci-cd.yml`.
-- After pulling `main`, local Prisma clients were out of date (`avatarUrl` errors). We started running `npx prisma generate --config prisma7.config.ts` after schema pulls and inside GitHub Actions.
-- Manual student and employee numbers let admins create duplicates. We replaced them with auto-generated `STU-YYYY-XXXX` and `DOC-YYYY-XXXX` IDs, a department dropdown, and a password generator.
+- Working on the same pages at the same time caused merge conflicts. We fixed them together and started merging smaller changes more often.
+- A few pages were waiting on the final login setup, so we finished the login part first the same day.
+- One backend file used a different coding format than the rest of the project. We updated it so everything matched.
 
 ### Task distribution
-- Yousef Tarek: Azure migration and `ci-cd.yml` (PR #38, #39), initial quizzes (PR #40), and auto-generated user IDs and account creation form updates (PR #43).
-- Mohamed Ahmed: Academic calendar endpoint and page, initial notifications center, and initial SRS docs (PR #42).
-- Mohamed Osama: `Assignment` and `Submission` Prisma schema design and test runner setup (`node --test` and `esmock`).
+- Yousef Tarek: Courses, semesters, student registration, doctor class lists, and admin course management.
+- Mohamed Osama: Login, user profiles, password change, and admin user management.
+- Mohamed Ahmed: Shared layout, dark/light mode, course details page, file uploads, announcements, and dashboards.
 
-Merged: PR #38, #39, #40, #42, and #43.
-
-## Sprint 3: Phase 2 features and testing (2026-12-11 to 2026-12-15)
+## Sprint 2 (Dec 7 to Dec 10)
 
 ### Finished since last meeting
-- Azure PostgreSQL, Blob Storage, App Service, and `ci-cd.yml` were live.
-- Initial quizzes, calendar, notifications UI, auto-generated IDs, and section scheduling were merged into `main`.
+- Finished Phase 1. Students, doctors, and admins could all log in and use the basic features on our local computers.
 
 ### Problems faced and fixes
-- Several newer pages ignored shared CSS theme tokens and looked broken in dark mode. Yousef updated them to use the shared light/dark tokens in PR #50.
-- `/api/notifications` routes were registered after `errorHandler`, missed `authenticateToken`, and read `?userId=` from the query string. We assigned the fix to Sprint 4 (PR #53).
-- Over 20 old test courses cluttered the Azure database. We cleaned them up and recreated the active courses with proper Lecture/Lab/Tutorial section scheduling.
-- Admin User Directory still showed deactivated accounts and two remove buttons. We hid inactive users from the active directory, blocked avatar edits on inactive users, and kept one `Remove` button (PR #51).
+- The cloud database blocked our computers at first, so we added our team's IP addresses to allow access.
+- Azure wouldn't let us create a separate host for the frontend, so we ran the frontend and backend together on one server.
+- Our local database tools got out of sync after pulling new updates. We started updating them every time the database changed.
+- Typing student and staff IDs by hand made duplicates possible. We switched to automatic IDs generated by the system.
 
 ### Task distribution
-- Yousef Tarek: Moodle-inspired quiz system and question bank with 8 question types, autosave, server-side grading, analytics, and CSV export (PR #47), waitlist with `FOR UPDATE` locking and grades overview (PR #49), dark mode and UI fixes (PR #50), and course doctor reassignment and user directory cleanup (PR #51).
-- Mohamed Osama: Assignments and student submissions with `assignment.controller.test.js` and `assignment.service.test.js` (PR #46), then started security hardening (`AuditLog` and rate limiting).
-- Mohamed Ahmed: Fix notification backend route ordering and auth, and build a `/notifications` page.
+- Yousef Tarek: Moving the app to Azure, setting up automatic updates from GitHub, starter quizzes, and automatic user IDs.
+- Mohamed Ahmed: Calendar, first version of notifications, and initial requirements document.
+- Mohamed Osama: Planning the assignments feature and setting up automated testing.
 
-Merged: PR #46, #47, #49, #50, and #51.
-
-## Sprint 4: Security hardening, testing, GPA and handover (2026-12-16 to 2026-12-21)
+## Sprint 3 (Dec 11 to Dec 15)
 
 ### Finished since last meeting
-- Assignments, quiz system, waitlist and grades overview, UI fixes, doctor reassignment, and user directory cleanup were merged and synced to Azure PostgreSQL.
+- The app was online on Azure with automatic updates.
+- Starter quizzes, calendar, notifications, automatic IDs, and section scheduling were done.
 
 ### Problems faced and fixes
-- PR #52 added a duplicate `.github/workflows/tests2.yml` without `npx prisma generate --config prisma7.config.ts`, which failed on `main`. We removed it in `3326f8e`, keeping `tests.yml` and `ci-cd.yml`.
-- Merging PR #52 caused a conflict on PR #53 in `frontend/src/App.tsx` because both PRs added imports on line 22. We kept both `NotificationsPage` and `AuditLogsPage` (`3023115`).
-- `/admin/audit-logs` had no sidebar link in `MainLayout.tsx`. We added `Audit Logs` to `NAV_LINKS.ADMIN` (`9d60c17`).
-- `/gpa` returned "Failed to load GPA report" until we ran `npx prisma db push --config prisma7.config.ts` to create `GpaPolicy` and the new `Enrollment` grade columns on Azure PostgreSQL. We also seeded 3 semesters of demo data with `backend/seed-gpa-demo.js`.
-- `README.md` was missing the live URL, `SRS.md` was missing Phase 2 features, only the class diagram existed, and several Phase 1 modules had no tests. We added the missing docs and tests on `documentation` and `testing` and merged them into `main`.
+- Some newer pages didn't match the rest of the site in dark mode. We updated them to use the same colors and styles.
+- Notifications had missing security checks and weren't placed in the right spot in the backend. We moved the fix to Sprint 4.
+- Old test courses cluttered the database. We cleaned them up and rebuilt the main courses properly.
+- Removed user accounts still showed up in the admin list and there were two delete buttons. We hid removed users and kept one remove button.
 
 ### Task distribution
-- Yousef Tarek: Reviewed and merged PR #52 and #53, removed `tests2.yml`, added the Audit Logs sidebar link, added backend tests on `testing` (auth, users, courses, enrollment, notifications and calendar), updated `README.md`, `SRS.md`, `UML_DIAGRAMS.md`, `CLASS_DIAGRAM.md`, and scrum notes on `documentation`, and built the GPA and gradebook system on `GPA` (with `gpa.test.js`).
-- Mohamed Osama: Security hardening, `AuditLog` model, `AuditLogsPage`, rate limiting (`loginLimiter`, `passwordChangeLimiter`), and 3 test files (PR #52).
-- Mohamed Ahmed: Fixed `/api/notifications` auth, scoping, and middleware order, auto-created notifications on announcements, fixed `/api/calendar/events` field names, and added `NotificationsPage` (PR #53).
+- Yousef Tarek: Full quiz system and question bank, course waitlists, grade summaries, dark mode fixes, and changing a course's doctor after creation.
+- Mohamed Osama: Assignments and submissions with tests, then started security and activity logs.
+- Mohamed Ahmed: Fixing notifications and building a dedicated notifications page.
+
+## Sprint 4 (Dec 16 to Dec 21)
+
+### Finished since last meeting
+- Assignments, full quiz system, waitlists, grade summaries, dark mode fixes, and admin updates were all finished and live.
+
+### Problems faced and fixes
+- An extra GitHub test file was missing a setup step and caused checks to fail. We removed it so checks stayed green.
+- Merging the security updates created a small conflict with the notifications branch. We combined both changes cleanly.
+- Admins didn't have a sidebar button to open the activity logs page, so we added one.
+- The new GPA page failed until we pushed the new database tables to Azure and added sample courses and grades for testing.
+- Some docs and older features were missing tests, so we updated the docs and filled in the missing tests.
+
+### Task distribution
+- Yousef Tarek: Reviewing and merging PRs, fixing the failed check, adding the activity logs menu button, writing extra tests, updating the docs and diagrams, and building the GPA calculator and gradebook.
+- Mohamed Osama: Security limits on login and password changes, admin activity logs page, and tests for them.
+- Mohamed Ahmed: Fixing notifications security, connecting notifications to announcements, fixing calendar labels, and adding the notifications page.
