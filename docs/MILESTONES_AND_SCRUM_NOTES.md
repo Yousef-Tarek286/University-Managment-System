@@ -13,6 +13,7 @@ Project: UniPortal (University Management System)
 | Final polish and handover | Dec 16 to Dec 21 | Done | Security and activity logs, notification fixes, GPA calculator, automated tests, and final documentation |
 
 ## Sprint 1 (Nov 27 to Nov 30)
+Meeting time: Nov 27, 2026, 7:00 PM - 7:45 PM (online)
 
 ### Finished since last meeting
 - Chose the tools for the project and planned the database structure.
@@ -29,6 +30,7 @@ Project: UniPortal (University Management System)
 - Mohamed Ahmed: Shared layout, dark/light mode, course details page, file uploads, announcements, and dashboards.
 
 ## Sprint 2 (Dec 7 to Dec 10)
+Meeting time: Dec 7, 2026, 8:00 PM - 8:40 PM (online)
 
 ### Finished since last meeting
 - Finished Phase 1. Students, doctors, and admins could all log in and use the basic features on our local computers.
@@ -45,6 +47,7 @@ Project: UniPortal (University Management System)
 - Mohamed Osama: Planning the assignments feature and setting up automated testing.
 
 ## Sprint 3 (Dec 11 to Dec 15)
+Meeting time: Dec 11, 2026, 6:30 PM - 7:15 PM (online)
 
 ### Finished since last meeting
 - The app was online on Azure with automatic updates.
@@ -62,6 +65,7 @@ Project: UniPortal (University Management System)
 - Mohamed Ahmed: Fixing notifications and building a dedicated notifications page.
 
 ## Sprint 4 (Dec 16 to Dec 21)
+Meeting time: Dec 16, 2026, 8:30 PM - 9:15 PM (online)
 
 ### Finished since last meeting
 - Assignments, full quiz system, waitlists, grade summaries, dark mode fixes, and admin updates were all finished and live.
