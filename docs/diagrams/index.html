@@ -156,7 +156,7 @@
   <main>
     <header>
       <div>
-        <h1 id="title">System Architecture</h1>
+        <h1 id="title">Use Case Diagram</h1>
         <p class="subtitle" id="desc"></p>
       </div>
       <div class="controls">
@@ -180,31 +180,8 @@
 
     const DIAGRAMS = [
       {
-        id: "arch",
-        label: "1. System Architecture",
-        title: "System Architecture Diagram",
-        desc: "How the live UniPortal application runs in production on Microsoft Azure via GitHub Actions CI/CD.",
-        why: "Shows examiners that our app is genuinely deployed in the cloud (not just localhost) with separated compute, database, blob storage, and automated CI/CD.",
-        code: `flowchart LR
-  subgraph Client["Client Browser"]
-    UI["React 19 + TypeScript + Vite SPA"]
-  end
-  subgraph CI["GitHub Actions CI/CD"]
-    GHA["Build, Typecheck, Test & Deploy"]
-  end
-  subgraph Azure["Microsoft Azure Cloud"]
-    APP["Azure App Service\\n(Node.js 22 / Express 5 API + Static SPA)"]
-    DB[("Azure Database for PostgreSQL\\nFlexible Server (Prisma 7)")]
-    BLOB[("Azure Blob Storage\\n(Course Materials)")]
-  end
-  UI -- "HTTPS / REST JSON (JWT Bearer)" --> APP
-  APP -- "Parameterized SQL (@prisma/adapter-pg)" --> DB
-  APP -- "Upload / Download Stream" --> BLOB
-  GHA -- "Deploy bundle (ci-cd.yml)" --> APP`
-      },
-      {
         id: "usecase",
-        label: "2. Use Case Diagram",
+        label: "1. Use Case Diagram",
         title: "Use Case Diagram",
         desc: "All 20 core capabilities mapped across Student, Doctor (Instructor), and Administrator roles.",
         why: "Defines strict role boundaries before writing backend routes — every RBAC check in Express maps directly to this diagram.",
@@ -268,7 +245,7 @@
       },
       {
         id: "seq-login",
-        label: "3. Seq: Login & Audit",
+        label: "2. Seq: Login & Audit",
         title: "Sequence: Rate-Limited Login & Audit Logging",
         desc: "Brute-force protection (loginLimiter), bcrypt verification, JWT issuance, and AuditLog tracking.",
         why: "Proves our authentication endpoint blocks abuse (429 after 10 attempts) and records every success and failure in PostgreSQL.",
@@ -297,7 +274,7 @@
       },
       {
         id: "seq-enroll",
-        label: "4. Seq: Waitlist & Drop",
+        label: "3. Seq: Waitlist & Drop",
         title: "Sequence: Enrollment, Waitlist & Auto-Promotion",
         desc: "Atomic course drop with PostgreSQL FOR UPDATE row locking, FIFO promotion, and student notification.",
         why: "Prevents race conditions when two students compete for the last seat and automates waitlist promotion without admin intervention.",
@@ -321,7 +298,7 @@
       },
       {
         id: "seq-quiz",
-        label: "5. Seq: Quiz & Grading",
+        label: "4. Seq: Quiz & Grading",
         title: "Sequence: Quiz Attempt, Autosave & Automated Grading",
         desc: "Answer-key redaction during active attempts, autosave, server-side grading, and ReviewVisibility enforcement.",
         why: "Guarantees students cannot cheat via DevTools (answer keys stripped on backend) and never lose answers during timed exams.",
@@ -353,7 +330,7 @@
       },
       {
         id: "seq-assign",
-        label: "6. Seq: Assignments",
+        label: "5. Seq: Assignments",
         title: "Sequence: Assignment Creation & Submission",
         desc: "Doctor ownership validation and deadline-enforced student submissions.",
         why: "Shows how backend rules enforce future deadlines, positive max scores, and student enrollment before accepting submissions.",
@@ -373,7 +350,7 @@
       },
       {
         id: "seq-gpa",
-        label: "7. Seq: GPA Publishing",
+        label: "6. Seq: GPA Publishing",
         title: "Sequence: Final Grade Publishing & Weighted GPA Calculation",
         desc: "Doctor publishes a final grade -> AuditLog entry + student notification -> student fetches true weighted CGPA.",
         why: "Demonstrates that GPA is calculated strictly server-side from published grades only, with full auditing and repeat-policy support.",
@@ -393,42 +370,6 @@
   API->>DB: Load student Enrollments + Semesters + GpaPolicy
   API->>API: Compute weighted Semester GPA & CGPA (published only, repeat policy applied)
   API-->>Student: 200 Full GPA report & academic standing`
-      },
-      {
-        id: "erd",
-        label: "8. ERD (Database)",
-        title: "Entity-Relationship Diagram (Core Schema)",
-        desc: "Core PostgreSQL tables and foreign keys defined in backend/prisma/schema.prisma.",
-        why: "Provides a bird's-eye view of data integrity, relational foreign keys, and how all modules share canonical User/Course/Semester tables.",
-        code: `erDiagram
-  USER ||--o{ COURSE : "teaches"
-  USER ||--o{ ENROLLMENT : "enrolls"
-  USER ||--o{ ENROLLMENT : "publishes_grade"
-  USER ||--o{ COURSE_MATERIAL : "uploads"
-  USER ||--o{ ANNOUNCEMENT : "posts"
-  USER ||--o{ NOTIFICATION : "receives"
-  USER ||--o{ QUIZ : "creates"
-  USER ||--o{ QUIZ_ATTEMPT : "takes"
-  USER ||--o{ SUBMISSION : "submits"
-  USER ||--o{ AUDIT_LOG : "triggers"
-  GPA_POLICY ||--o{ ENROLLMENT : "governs_calculation"
-  SEMESTER ||--o{ COURSE : "contains"
-  COURSE ||--o{ ENROLLMENT : "has"
-  COURSE ||--o{ COURSE_MATERIAL : "has"
-  COURSE ||--o{ ANNOUNCEMENT : "has"
-  COURSE ||--o{ ASSIGNMENT : "has"
-  COURSE ||--o{ QUIZ : "has"
-  COURSE ||--o{ QUESTION_CATEGORY : "organizes"
-  COURSE ||--o{ QUESTION : "owns"
-  ASSIGNMENT ||--o{ SUBMISSION : "receives"
-  QUESTION_CATEGORY ||--o{ QUESTION : "groups"
-  QUESTION ||--o{ QUESTION_OPTION : "offers"
-  QUIZ ||--o{ QUIZ_QUESTION : "includes"
-  QUESTION ||--o{ QUIZ_QUESTION : "referenced_by"
-  QUIZ ||--o{ QUIZ_ATTEMPT : "has"
-  QUIZ_ATTEMPT ||--o{ ATTEMPT_QUESTION : "snapshots"
-  QUIZ_ATTEMPT ||--o{ STUDENT_ANSWER : "records"
-  QUESTION ||--o{ STUDENT_ANSWER : "answered_in"`
       }
     ];
 
@@ -453,7 +394,7 @@
     const classLink = document.createElement("a");
     classLink.className = "nav-btn";
     classLink.href = "../class_diagram.html";
-    classLink.textContent = "9. Class Diagram ↗";
+    classLink.textContent = "7. Class Diagram ↗";
     classLink.style.marginTop = "8px";
     classLink.style.textDecoration = "none";
     sidebar.appendChild(classLink);
